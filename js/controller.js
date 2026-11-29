@@ -69,9 +69,9 @@ export function computeGyroAxes(betaDeg, gammaDeg, screenAngle) {
     uLeft = -ux;
   }
 
-  // Axis 1: Steering roll — stays exact 1:1 even when tilted forward/backward ±62° (only blends when lying nearly flat on a table)
-  const uprightSteer = Math.atan2(uLeft, uUp) * (180 / Math.PI);
-  const flatSteer = Math.asin(Math.max(-1, Math.min(1, uLeft))) * (180 / Math.PI);
+  // Axis 1: Steering roll — matches natural real-world smartphone steering wheel rotation across all orientations
+  const uprightSteer = Math.atan2(-uLeft, uUp) * (180 / Math.PI);
+  const flatSteer = Math.asin(Math.max(-1, Math.min(1, -uLeft))) * (180 / Math.PI);
   const uprightBlend = Math.max(0, Math.min(1, (0.97 - Math.abs(uOut)) / 0.08));
   const steerDeg = uprightSteer * uprightBlend + flatSteer * (1 - uprightBlend);
 

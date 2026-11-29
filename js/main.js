@@ -1,8 +1,8 @@
-import { SoundEngine } from './audio.js?v=2.2';
-import { RaceNetwork, generateRoomCode } from './network.js?v=2.2';
-import { GyroController } from './controller.js?v=2.2';
-import { RacingGame } from './game.js?v=2.2';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.2';
+import { SoundEngine } from './audio.js?v=2.3';
+import { RaceNetwork, generateRoomCode } from './network.js?v=2.3';
+import { GyroController } from './controller.js?v=2.3';
+import { RacingGame } from './game.js?v=2.3';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.3';
 
 function getRouteInfo() {
   const hash = window.location.hash || '';
