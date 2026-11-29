@@ -1,0 +1,21 @@
+{
+  "name": "gogoracing",
+  "version": "2.0.0",
+  "description": "Three.js 1st-Person 3D Racing WebApp with QR-linked Smartphone Gyroscope Steering Wheel Controller",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "threejs",
+    "racing-game",
+    "gyroscope",
+    "steering-wheel",
+    "webrtc",
+    "peerjs",
+    "qrcode",
+    "webapp"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "GOGO RACING — 3D 자이로 핸들 레이싱",
+  "short_name": "GOGO RACING",
+  "description": "Three.js 1인칭 3D 레이싱 웹앱 및 QR 연동 스마트폰 자이로 핸들 컨트롤러",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#060913",
+  "theme_color": "#060913"
+}

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060913" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GOGO RACING — Three.js 3D 1인칭 자이로 핸들 레이싱</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- =========================================================
+       VIEW 1: PC / WEBAPP 1ST-PERSON THREE.JS RACING SCREEN
+       ========================================================= -->
+  <div id="host-view" class="relative w-full h-full">
+    <div id="game-canvas-wrap"></div>
+    <div id="speed-vignette" class="speed-vignette"></div>
+    <div id="nitro-flash" class="nitro-flash"></div>
+    <div id="damage-flash" class="damage-flash"></div>
+
+    <!-- Top HUD Bar -->
+    <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Left: Position, Lap, Timer & Smartphone QR Link -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-xl">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">순위</div>
+            <div class="font-mono-race text-xl font-black text-amber-400 leading-none">
+              <span id="hud-pos">1</span><span class="text-xs text-slate-400 font-semibold">/5</span>
+            </div>
+          </div>
+          <div class="w-px h-7 bg-white/15"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">랩</div>
+            <div class="font-mono-race text-xl font-black text-white leading-none">
+              <span id="hud-lap">1</span><span class="text-xs text-slate-400 font-semibold">/3</span>
+            </div>
+          </div>
+          <div class="w-px h-7 bg-white/15 hidden sm:block"></div>
+          <div class="hidden sm:block">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">랩 타임</div>
+            <div id="hud-time" class="font-mono-race text-base font-bold text-cyan-300 leading-none">00:00.0</div>
+          </div>
+        </div>
+
+        <button id="btn-open-qr" type="button" class="glass-panel hover:bg-slate-800/90 transition rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-xl cursor-pointer">
+          <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot"></span>
+          <span id="conn-label" class="text-xs font-bold text-slate-100">스마트폰 핸들 연결 (QR)</span>
+          <i data-lucide="qr-code" class="w-4 h-4 text-cyan-400"></i>
+        </button>
+      </div>
+
+      <!-- Right: Action Controls -->
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <button id="btn-switch-controller" type="button" title="모바일 핸들 화면으로 전환" class="glass-panel hover:bg-emerald-600/30 border-emerald-400/30 transition rounded-xl px-3 py-2 text-xs font-bold text-emerald-300 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span class="hidden md:inline">핸들 모드</span>
+        </button>
+        <button id="btn-theme" type="button" title="트랙 시간대 변경 (L)" class="glass-panel hover:bg-slate-800/90 transition rounded-xl px-3 py-2 text-xs font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="sun-moon" class="w-4 h-4 text-amber-400"></i>
+          <span id="theme-label" class="hidden sm:inline">노을 GP</span>
+        </button>
+        <button id="btn-camera" type="button" title="시점 전환 (C)" class="glass-panel hover:bg-slate-800/90 transition rounded-xl px-3 py-2 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="eye" class="w-4 h-4 text-sky-400"></i>
+          <span id="camera-label" class="hidden sm:inline">1인칭 운전석</span>
+        </button>
+        <button id="btn-sound" type="button" title="사운드 켜기/끄기" class="glass-panel hover:bg-slate-800/90 transition rounded-xl p-2 text-slate-200 cursor-pointer">
+          <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-cyan-400"></i>
+        </button>
+        <button id="btn-restart" type="button" title="레이스 재시작 (R)" class="glass-panel hover:bg-slate-800/90 transition rounded-xl p-2 text-slate-200 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- F1 5-Red-Light Countdown Bar & GO Banner -->
+    <div id="start-lights-overlay" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-25 pointer-events-none">
+      <div id="start-lights-bar" class="glass-panel-strong rounded-2xl px-5 py-3 flex items-center gap-3 shadow-2xl">
+        <span class="start-light-pod"></span>
+        <span class="start-light-pod"></span>
+        <span class="start-light-pod"></span>
+        <span class="start-light-pod"></span>
+        <span class="start-light-pod"></span>
+      </div>
+    </div>
+
+    <div id="race-banner" class="fixed inset-0 z-15 pointer-events-none flex items-center justify-center">
+      <div id="countdown-text" class="font-mono-race text-7xl sm:text-8xl font-black tracking-widest text-emerald-400 drop-shadow-[0_0_28px_rgba(34,197,94,0.9)] opacity-0 transition-all duration-200"></div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="hud-toast" class="fixed top-36 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="hud-toast-text" class="glass-panel px-4 py-1.5 rounded-full text-xs font-bold text-amber-300 border-amber-400/40 shadow-lg"></div>
+    </div>
+
+    <!-- Bottom Left: Track Minimap -->
+    <div class="fixed bottom-4 left-4 z-20 pointer-events-none hidden sm:block">
+      <div class="glass-panel rounded-2xl p-2.5 shadow-xl">
+        <div class="flex items-center justify-between mb-1 px-1">
+          <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">GOGO CIRCUIT</span>
+          <span id="hud-best" class="font-mono-race text-[10px] text-emerald-400">BEST --:--.-</span>
+        </div>
+        <canvas id="minimap-canvas" width="156" height="122" class="block rounded-lg bg-slate-950/65"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom Center: Live Steering & Pedal Telemetry Bar -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+      <div class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-3 shadow-lg">
+        <span class="text-[10px] font-bold text-rose-400">BRK</span>
+        <div class="w-10 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-brake-bar" class="h-full bg-rose-500 transition-all duration-75" style="width:0%"></div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-slate-400 font-semibold">STEER</span>
+          <div class="w-24 h-2 bg-slate-800 rounded-full relative overflow-hidden">
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/30"></div>
+            <div id="hud-steer-dot" class="absolute top-0 bottom-0 w-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" style="left:calc(50% - 6px)"></div>
+          </div>
+          <span id="hud-steer-deg" class="font-mono-race text-[10px] text-cyan-300 w-10 text-right">0°</span>
+        </div>
+        <div class="w-10 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-gas-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width:0%"></div>
+        </div>
+        <span class="text-[10px] font-bold text-emerald-400">GAS</span>
+      </div>
+      <div class="text-[10px] text-slate-300/80 bg-slate-950/65 px-3 py-0.5 rounded-full hidden md:block">
+        키보드: W/↑ 엑셀 · S/↓ 브레이크 · A/D 핸들 · Space/Shift 니트로 · C 시점 · L 시간대 · R 재시작
+      </div>
+    </div>
+
+    <!-- Bottom Right: Digital Speedometer, RPM & DRS/Nitro -->
+    <div class="fixed bottom-4 right-4 z-20 pointer-events-none">
+      <div class="glass-panel rounded-2xl px-4 py-3 shadow-xl min-w-[188px]">
+        <!-- Shift LEDs -->
+        <div id="shift-leds" class="flex items-center justify-between gap-1 mb-2">
+          <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
+          <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
+          <span class="shift-led"></span><span class="shift-led"></span>
+        </div>
+        <div class="flex items-end justify-between gap-3">
+          <div>
+            <div id="hud-speed" class="font-mono-race text-4xl font-black text-white leading-none tracking-tight">0</div>
+            <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold mt-1">KM/H</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">GEAR</div>
+            <div id="hud-gear" class="font-mono-race text-2xl font-black text-cyan-400 leading-none">1</div>
+          </div>
+        </div>
+        <!-- RPM Bar -->
+        <div class="mt-2.5 w-full h-2 bg-slate-800/90 rounded-full overflow-hidden">
+          <div id="hud-rpm-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75" style="width:12%"></div>
+        </div>
+        <!-- Nitro / DRS Bar -->
+        <div class="mt-2 flex items-center gap-2">
+          <span class="font-mono-race text-[9px] font-bold text-sky-400">DRS</span>
+          <div class="flex-1 h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
+            <div id="hud-nitro-bar" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-75" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- On-screen Touch Fallback for Host on Small Touch Screens -->
+    <div id="host-touch-controls" class="fixed bottom-24 left-3 right-3 z-20 flex justify-between items-end pointer-events-none sm:hidden">
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="host-left" type="button" class="glass-panel active:bg-cyan-500/40 w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold">◀</button>
+        <button id="host-right" type="button" class="glass-panel active:bg-cyan-500/40 w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold">▶</button>
+      </div>
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="host-brake" type="button" class="glass-panel border-rose-500/40 active:bg-rose-500/50 px-3.5 h-12 rounded-xl text-xs font-bold text-rose-300">브레이크</button>
+        <button id="host-gas" type="button" class="glass-panel border-emerald-500/40 active:bg-emerald-500/50 px-4 h-12 rounded-xl text-xs font-bold text-emerald-300">엑셀</button>
+      </div>
+    </div>
+
+    <!-- QR Pairing & Start Modal -->
+    <div id="qr-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="glass-panel-strong rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[11px] font-bold mb-1.5">
+              <i data-lucide="gauge" class="w-3.5 h-3.5"></i> THREE.JS 1인칭 자이로 레이싱 웹앱
+            </div>
+            <h1 class="font-mono-race text-xl sm:text-2xl font-black text-white tracking-wide">GOGO RACING</h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">PC 화면은 실감나는 3D 1인칭 레이싱, 스마트폰은 QR 스캔 한 번으로 실시간 자이로 핸들이 됩니다.</p>
+          </div>
+          <button id="btn-close-qr" type="button" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+          <!-- QR Box -->
+          <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-4 flex flex-col items-center text-center">
+            <div id="qr-container" class="w-[194px] h-[194px] flex items-center justify-center"></div>
+            <div class="mt-3 flex items-center gap-2">
+              <span class="text-xs text-slate-400">룸 코드:</span>
+              <span id="qr-room-code" class="font-mono-race text-sm font-bold text-cyan-300 tracking-widest bg-cyan-950/60 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">------</span>
+            </div>
+            <div id="peer-status-msg" class="mt-2 text-[11px] text-amber-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+              <span>스마트폰 QR 스캔 대기 중...</span>
+            </div>
+            <div id="qr-local-warning" class="hidden mt-2 text-[10px] text-amber-200/90 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5">
+              현재 localhost입니다. 스마트폰 연동 시 아래에 배포된 HTTPS 주소(GitHub Pages) 또는 PC LAN IP를 입력하세요.
+            </div>
+          </div>
+
+          <!-- Instructions & URL Override -->
+          <div class="space-y-3.5">
+            <div class="space-y-2 text-xs text-slate-200">
+              <div class="flex items-start gap-2.5 bg-white/5 rounded-xl p-2.5">
+                <span class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center shrink-0">1</span>
+                <span>스마트폰 카메라로 왼쪽 <b>QR코드</b>를 스캔하면 전용 핸들 컨트롤러 화면이 열립니다.</span>
+              </div>
+              <div class="flex items-start gap-2.5 bg-white/5 rounded-xl p-2.5">
+                <span class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center shrink-0">2</span>
+                <span>스마트폰을 가로로 쥐고 <b>자이로 핸들 켜기</b>를 누른 뒤, 자동차 핸들처럼 좌우로 꺾어 조향하세요!</span>
+              </div>
+              <div class="flex items-start gap-2.5 bg-white/5 rounded-xl p-2.5">
+                <span class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center shrink-0">3</span>
+                <span>왼쪽 화면 <b>브레이크</b> · 오른쪽 화면 <b>엑셀</b> · 상단 <b>니트로(DRS)</b> 버튼으로 주행합니다.</span>
+              </div>
+            </div>
+
+            <!-- Hosted URL Override -->
+            <div class="bg-slate-900/70 border border-white/10 rounded-xl p-3">
+              <label for="custom-host-url" class="block text-[11px] font-semibold text-slate-400 mb-1">
+                모바일 접속용 웹앱 URL (HTTPS 배포 주소)
+              </label>
+              <div class="flex gap-1.5">
+                <input id="custom-host-url" type="text" placeholder="https://shaunkimdev.github.io/gogoracing/" class="flex-1 min-w-0 bg-slate-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400" />
+                <button id="btn-update-qr" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white transition cursor-pointer shrink-0">갱신</button>
+              </div>
+              <div class="flex items-center justify-between mt-2">
+                <button id="btn-copy-link" type="button" class="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1 cursor-pointer">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> 컨트롤러 링크 복사
+                </button>
+                <button id="btn-open-controller-preview" type="button" class="text-[11px] text-emerald-300 hover:text-emerald-200 flex items-center gap-1 cursor-pointer font-semibold">
+                  <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> 핸들 UI 미리보기
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-start-race" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-extrabold text-sm shadow-lg shadow-cyan-500/25 transition cursor-pointer flex items-center justify-center gap-2">
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              <span>지금 바로 레이스 시작 (키보드 / 핸들)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Race Finish Modal -->
+    <div id="finish-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+      <div class="glass-panel-strong border-amber-400/40 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="trophy" class="w-7 h-7 text-amber-400"></i>
+        </div>
+        <h2 class="font-mono-race text-2xl font-black text-white">CHECKERED FLAG!</h2>
+        <p id="finish-rank-text" class="text-amber-300 font-bold text-lg mt-1">1위로 완주했습니다!</p>
+        <div class="grid grid-cols-2 gap-3 my-5">
+          <div class="bg-slate-900/80 rounded-xl p-3 border border-white/10">
+            <div class="text-[11px] text-slate-400">총 주행 시간</div>
+            <div id="finish-total-time" class="font-mono-race text-lg font-bold text-white mt-0.5">00:00.0</div>
+          </div>
+          <div class="bg-slate-900/80 rounded-xl p-3 border border-white/10">
+            <div class="text-[11px] text-slate-400">베스트 랩</div>
+            <div id="finish-best-lap" class="font-mono-race text-lg font-bold text-emerald-400 mt-0.5">00:00.0</div>
+          </div>
+        </div>
+        <button id="btn-play-again" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-sm cursor-pointer transition">
+          다시 레이스하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 2: SMARTPHONE GYRO STEERING WHEEL CONTROLLER
+       ========================================================= -->
+  <div id="controller-view" class="hidden fixed inset-0 z-50 carbon-bg flex-col justify-between overflow-hidden">
+    <!-- Portrait Orientation Guidance Banner (still usable, recommends landscape) -->
+    <div id="portrait-hint" class="px-3 py-1.5 bg-cyan-500/15 border-b border-cyan-400/30 items-center justify-center gap-2 text-[11px] font-semibold text-cyan-200">
+      <i data-lucide="rotate-cw" class="w-3.5 h-3.5 shrink-0"></i>
+      <span>스마트폰을 가로로 돌리면 실제 자동차 핸들처럼 더 편하게 조작할 수 있습니다</span>
+    </div>
+
+    <!-- Top Controller Telemetry & Action Bar -->
+    <div class="px-3 py-2 bg-slate-950/90 border-b border-white/10 flex items-center justify-between gap-2 z-10">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="ctrl-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
+        <span id="ctrl-conn-text" class="text-xs font-bold text-slate-100 truncate">연결 준비 중...</span>
+        <span id="ctrl-room-badge" class="font-mono-race text-[11px] px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-cyan-500/30 shrink-0">------</span>
+        <span id="ctrl-ping" class="font-mono-race text-[10px] text-slate-400 hidden sm:inline">--ms</span>
+      </div>
+
+      <!-- Live Telemetry from PC -->
+      <div class="flex items-center gap-3 font-mono-race text-xs shrink-0">
+        <span class="text-white font-black"><span id="ctrl-speed">0</span> <span class="text-[10px] text-slate-400">KM/H</span></span>
+        <span class="text-cyan-400 font-black">G<span id="ctrl-gear">1</span></span>
+        <span class="text-amber-400 font-bold hidden sm:inline">P<span id="ctrl-pos">1</span>/5</span>
+        <span class="text-slate-300 font-bold hidden md:inline">L<span id="ctrl-lap">1</span>/3</span>
+      </div>
+
+      <!-- Remote PC Controls + Fullscreen + Host View -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-ctrl-camera" type="button" title="PC 시점 전환" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-300 cursor-pointer">
+          <i data-lucide="eye" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-ctrl-restart" type="button" title="PC 레이스 재시작" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-ctrl-fullscreen" type="button" title="전체화면 / 가로모드" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300 cursor-pointer">
+          <i data-lucide="maximize-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-ctrl-back-host" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 cursor-pointer">
+          레이싱 화면
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Landscape Cockpit Layout: [LEFT: BRAKE] [CENTER: GYRO WHEEL] [RIGHT: ACCEL + NITRO] -->
+    <div class="flex-1 grid grid-cols-12 gap-2 sm:gap-4 p-2.5 sm:p-4 items-stretch min-h-0">
+      <!-- LEFT SCREEN: BRAKE / REVERSE PEDAL -->
+      <div class="col-span-3 flex flex-col">
+        <button id="btn-ctrl-brake" type="button" class="pedal-btn pedal-brake flex-1 rounded-3xl flex flex-col items-center justify-center gap-2 cursor-pointer">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/30 border border-white/20 flex items-center justify-center">
+            <i data-lucide="octagon-alert" class="w-8 h-8 text-rose-100"></i>
+          </div>
+          <span class="font-mono-race text-base sm:text-2xl font-black text-white tracking-wider">BRAKE</span>
+          <span class="text-xs font-semibold text-rose-100/90">브레이크 / 후진</span>
+        </button>
+      </div>
+
+      <!-- CENTER: GYRO STEERING WHEEL, SHIFT LEDs & CALIBRATION -->
+      <div class="col-span-6 flex flex-col items-center justify-between bg-slate-900/65 border border-white/10 rounded-3xl p-2.5 sm:p-3.5 relative overflow-hidden">
+        <!-- Synchronized RPM Shift LED Bar -->
+        <div id="ctrl-shift-leds" class="flex items-center justify-center gap-1.5 mb-1">
+          <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
+          <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
+          <span class="shift-led"></span><span class="shift-led"></span>
+        </div>
+
+        <!-- Steering Angle Gauge -->
+        <div class="w-full max-w-xs flex flex-col gap-1">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-slate-300">
+            <span>◀ 좌회전</span>
+            <span id="ctrl-angle-text" class="font-mono-race text-sm font-black text-cyan-300">0°</span>
+            <span>우회전 ▶</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/30"></div>
+            <div id="ctrl-steer-indicator" class="absolute top-0 bottom-0 w-3.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" style="left:calc(50% - 7px)"></div>
+          </div>
+        </div>
+
+        <!-- Interactive SVG GT3/F1 Steering Wheel -->
+        <div id="ctrl-wheel-zone" class="relative flex-1 flex items-center justify-center w-full my-0.5 touch-none cursor-grab active:cursor-grabbing min-h-0">
+          <svg id="ctrl-wheel-svg" viewBox="0 0 240 240" class="w-36 h-36 sm:w-52 sm:h-52 max-h-full drop-shadow-[0_0_26px_rgba(34,211,238,0.28)]">
+            <!-- Outer carbon rim -->
+            <circle cx="120" cy="120" r="98" fill="none" stroke="#0f172a" stroke-width="26" />
+            <circle cx="120" cy="120" r="98" fill="none" stroke="#334155" stroke-width="20" stroke-dasharray="8 4" />
+            <!-- Ergonomic grip arcs -->
+            <path d="M 32 74 A 98 98 0 0 0 32 166" fill="none" stroke="#1e293b" stroke-width="25" stroke-linecap="round" />
+            <path d="M 208 74 A 98 98 0 0 1 208 166" fill="none" stroke="#1e293b" stroke-width="25" stroke-linecap="round" />
+            <!-- Red 12-o'clock center stripe -->
+            <path d="M 110 12 L 130 12 L 128 28 L 112 28 Z" fill="#ef4444" />
+            <!-- Sculpted Carbon Spokes -->
+            <path d="M 32 114 L 92 114 L 100 134 L 36 134 Z" fill="#0f172a" stroke="#475569" stroke-width="2" />
+            <path d="M 208 114 L 148 114 L 140 134 L 204 134 Z" fill="#0f172a" stroke="#475569" stroke-width="2" />
+            <path d="M 106 146 L 134 146 L 129 208 L 111 208 Z" fill="#0f172a" stroke="#475569" stroke-width="2" />
+            <!-- Thumb race buttons -->
+            <circle cx="62" cy="124" r="5" fill="#ef4444" />
+            <circle cx="178" cy="124" r="5" fill="#22c55e" />
+            <!-- Center Hub -->
+            <circle cx="120" cy="122" r="38" fill="#090f1d" stroke="#22d3ee" stroke-width="3" />
+            <text x="120" y="118" text-anchor="middle" fill="#38bdf8" font-family="Orbitron, sans-serif" font-size="13" font-weight="900">GOGO</text>
+            <text x="120" y="133" text-anchor="middle" fill="#94a3b8" font-family="Orbitron, sans-serif" font-size="8" font-weight="700">GYRO WHEEL</text>
+          </svg>
+        </div>
+
+        <!-- Gyro Activation, Calibration & Invert Controls -->
+        <div class="w-full flex flex-wrap items-center justify-center gap-1.5">
+          <button id="btn-enable-gyro" type="button" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-lg shadow-cyan-500/25 cursor-pointer">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+            <span id="gyro-btn-label">자이로 핸들 켜기</span>
+          </button>
+          <button id="btn-calibrate-gyro" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-100 font-bold text-xs flex items-center gap-1 cursor-pointer">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>영점 맞춤</span>
+          </button>
+          <button id="btn-invert-gyro" type="button" title="좌우 조향 방향 반전" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-300 font-bold text-xs flex items-center gap-1 cursor-pointer">
+            <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+            <span>반전</span>
+          </button>
+        </div>
+
+        <!-- Sensitivity Slider -->
+        <div class="w-full max-w-xs flex items-center gap-2 mt-1.5">
+          <span class="text-[10px] text-slate-400 shrink-0">조향 감도</span>
+          <input id="gyro-sensitivity" type="range" min="0.6" max="2.2" step="0.1" value="1.25" class="flex-1 accent-cyan-400 cursor-pointer" />
+          <span id="gyro-sens-val" class="font-mono-race text-[10px] text-cyan-300 w-8 text-right">1.3x</span>
+        </div>
+        <div id="ctrl-hint" class="text-[10px] text-slate-400 mt-0.5 text-center truncate w-full">
+          자이로 핸들 켜기를 누르고 스마트폰을 핸들처럼 꺾으세요 (또는 휠 드래그)
+        </div>
+      </div>
+
+      <!-- RIGHT SCREEN: DRS NITRO + ACCELERATOR PEDAL -->
+      <div class="col-span-3 flex flex-col gap-2">
+        <button id="btn-ctrl-nitro" type="button" class="pedal-nitro rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-1 cursor-pointer shrink-0">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="flame" class="w-4 h-4 text-sky-200"></i>
+            <span class="font-mono-race text-xs sm:text-sm font-black text-white tracking-wider">DRS NITRO</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-950/60 rounded-full overflow-hidden">
+            <div id="ctrl-nitro-fill" class="h-full bg-cyan-300 transition-all duration-75" style="width:100%"></div>
+          </div>
+        </button>
+
+        <button id="btn-ctrl-accel" type="button" class="pedal-btn pedal-accel flex-1 rounded-3xl flex flex-col items-center justify-center gap-2 cursor-pointer">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/30 border border-white/20 flex items-center justify-center">
+            <i data-lucide="zap" class="w-8 h-8 text-emerald-100"></i>
+          </div>
+          <span class="font-mono-race text-base sm:text-2xl font-black text-white tracking-wider">ACCEL</span>
+          <span class="text-xs font-semibold text-emerald-100/90">엑셀 (가속)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Manual Room Code Bar -->
+    <div id="ctrl-room-bar" class="px-3 py-1.5 bg-slate-950/95 border-t border-white/10 flex items-center justify-center gap-2 text-xs">
+      <span class="text-slate-400">룸 코드 직접 연결:</span>
+      <input id="ctrl-room-input" type="text" maxlength="10" placeholder="예: GG4829" class="w-28 bg-slate-900 border border-white/15 rounded-lg px-2.5 py-1 font-mono-race text-xs uppercase text-cyan-300 focus:outline-none focus:border-cyan-400" />
+      <button id="btn-ctrl-connect" type="button" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold cursor-pointer">연결</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

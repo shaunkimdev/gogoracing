@@ -1,0 +1,231 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060913;
+  color: #f8fafc;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  touch-action: manipulation;
+}
+
+.font-mono-race {
+  font-family: 'Orbitron', 'Inter', monospace;
+}
+
+#game-canvas-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+#game-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.glass-panel {
+  background: rgba(8, 13, 25, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.glass-panel-strong {
+  background: rgba(7, 11, 22, 0.9);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+/* Speed vignette & radial motion feel */
+.speed-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(circle at center, transparent 56%, rgba(2, 6, 23, 0.78) 100%);
+  opacity: 0.28;
+  transition: opacity 0.12s ease;
+}
+
+.nitro-flash {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: radial-gradient(circle at center, transparent 48%, rgba(56, 189, 248, 0.32) 100%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.damage-flash {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(circle at center, transparent 45%, rgba(239, 68, 68, 0.45) 100%);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+/* Shift LEDs */
+.shift-led {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.05s, box-shadow 0.05s;
+}
+.shift-led.on-g {
+  background: #22c55e;
+  box-shadow: 0 0 10px #22c55e;
+}
+.shift-led.on-y {
+  background: #eab308;
+  box-shadow: 0 0 10px #eab308;
+}
+.shift-led.on-r {
+  background: #ef4444;
+  box-shadow: 0 0 12px #ef4444;
+}
+.shift-led.on-b {
+  background: #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+/* F1 Starting Lights Overlay */
+.start-light-pod {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #1e293b;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  transition: background 0.08s, box-shadow 0.08s;
+}
+.start-light-pod.red {
+  background: #ef4444;
+  box-shadow: 0 0 22px #ef4444, inset 0 0 8px #fecaca;
+}
+.start-light-pod.green {
+  background: #22c55e;
+  box-shadow: 0 0 26px #22c55e, inset 0 0 8px #bbf7d0;
+}
+
+/* QR container */
+#qr-container img,
+#qr-container canvas {
+  margin: 0 auto;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* Pulse indicator */
+.pulse-dot {
+  animation: pulseDot 1.6s infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.82); }
+}
+
+/* Smartphone Controller Pedals */
+.pedal-btn {
+  touch-action: none;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.07s ease, box-shadow 0.08s ease, border-color 0.08s ease;
+}
+
+.pedal-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 2px,
+    transparent 2px,
+    transparent 12px
+  );
+  pointer-events: none;
+}
+
+.pedal-btn.pressed {
+  transform: scale(0.955);
+}
+
+.pedal-brake {
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.85) 0%, rgba(136, 19, 55, 0.96) 100%);
+  border: 2px solid rgba(251, 113, 133, 0.55);
+  box-shadow: 0 12px 28px rgba(225, 29, 72, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.pedal-brake.pressed {
+  border-color: #fda4af;
+  box-shadow: 0 0 42px rgba(244, 63, 94, 0.85), inset 0 0 28px rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.96) 0%, rgba(159, 18, 57, 1) 100%);
+}
+
+.pedal-accel {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.88) 0%, rgba(6, 95, 70, 0.96) 100%);
+  border: 2px solid rgba(110, 231, 183, 0.55);
+  box-shadow: 0 12px 28px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.pedal-accel.pressed {
+  border-color: #a7f3d0;
+  box-shadow: 0 0 42px rgba(16, 185, 129, 0.85), inset 0 0 28px rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.96) 0%, rgba(4, 120, 87, 1) 100%);
+}
+
+.pedal-nitro {
+  touch-action: none;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.82), rgba(29, 78, 216, 0.94));
+  border: 1.5px solid rgba(125, 211, 252, 0.55);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.pedal-nitro.pressed {
+  transform: scale(0.95);
+  box-shadow: 0 0 32px rgba(56, 189, 248, 0.9), inset 0 0 18px rgba(255, 255, 255, 0.3);
+}
+
+/* Carbon fiber subtle background for controller view */
+.carbon-bg {
+  background-color: #060913;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.14), transparent 55%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 2px,
+      transparent 2px,
+      transparent 6px
+    );
+}
+
+/* Portrait hint banner on small mobile portrait screens */
+#portrait-hint {
+  display: none;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #portrait-hint {
+    display: flex;
+  }
+}
+
+/* Steering wheel smooth GPU rotation */
+#ctrl-wheel-svg {
+  will-change: transform;
+  transform-origin: center center;
+}
