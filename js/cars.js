@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CAR_CATALOG } from './carCatalog.js';
-import { createCarbonTexture } from './textures.js';
+import { CAR_CATALOG } from './carCatalog.js?v=2.1';
+import { createCarbonTexture } from './textures.js?v=2.1';
 
 let sharedCarbonTex = null;
 function getCarbonTex() {
