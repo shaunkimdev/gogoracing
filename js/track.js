@@ -10,7 +10,7 @@ import {
   createBannerTexture,
   createSponsorBoardTexture,
   createDistanceBoardTexture
-} from './textures.js?v=2.1';
+} from './textures.js?v=2.2';
 
 export const TRACK_HALF_WIDTH = 9.8;
 export const TRACK_SAMPLES = 540;

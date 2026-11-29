@@ -1,4 +1,7 @@
-// Gimbal-lock-free Smartphone Gyroscope Steering Wheel Controller (Smooth Racing Tuning)
+// Orthogonal 2-Axis 3D Spherical Gyroscope Steering & Pitch Pedal Controller
+// Simultaneously tracks:
+//   1) Left / Right Steering Wheel Roll (invariant to forward/backward pitch!)
+//   2) Forward / Backward Pitch Tilt for Analog Gas (0..1) & Brake/Reverse (0..1) (invariant to L/R steering!)
 
 function wrapAngleDeg(deg) {
   let d = deg;
@@ -18,13 +21,25 @@ function getScreenOrientationAngle() {
 }
 
 /**
- * Computes gimbal-lock-free steering wheel angle in degrees from W3C DeviceOrientationEvent.
- * Projects Earth's UP vector (0, 0, 1) into device frame via R_y(-gamma) * R_x(-beta):
+ * Computes orthogonal 2-axis steering wheel roll AND forward/backward pitch tilt
+ * from W3C DeviceOrientationEvent (beta, gamma) with ZERO gimbal lock and ZERO cross-talk!
+ *
+ * Earth UP vector (0, 0, 1) transformed into device frame:
  *   ux = -cos(beta) * sin(gamma)
  *   uy =  sin(beta)
  *   uz =  cos(beta) * cos(gamma)
+ *
+ * In screen frame (screenUp, screenLeft, screenNormal=+z):
+ *   - pitchDeg = asin(-uOut) * 180/PI
+ *       Tilting top of phone FORWARD (away from driver) decreases uOut -> POSITIVE pitchDeg (ACCEL)
+ *       Tilting top of phone BACKWARD (toward driver) increases uOut -> NEGATIVE pitchDeg (BRAKE / REVERSE)
+ *       Rotating the wheel left/right around screenNormal leaves uOut 100% INVARIANT!
+ *   - steerDeg = atan2(uLeft, uUp) * 180/PI
+ *       Turning clockwise (RIGHT) -> POSITIVE steerDeg
+ *       Turning counter-clockwise (LEFT) -> NEGATIVE steerDeg
+ *       Tilting forward/backward scales uLeft & uUp equally -> atan2 is 100% INVARIANT!
  */
-export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
+export function computeGyroAxes(betaDeg, gammaDeg, screenAngle) {
   const b = (betaDeg || 0) * (Math.PI / 180);
   const g = (gammaDeg || 0) * (Math.PI / 180);
 
@@ -32,31 +47,42 @@ export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
   const uy = Math.sin(b);
   const uz = Math.cos(b) * Math.cos(g);
 
-  let upComp = 0;
-  let turnComp = 0;
+  let uUp = 0;
+  let uLeft = 0;
+  const uOut = uz;
 
   if (screenAngle === 90) {
-    upComp = -ux;
-    turnComp = uy;
+    // Landscape-primary (top edge on LEFT)
+    uUp = -ux;
+    uLeft = uy;
   } else if (screenAngle === 270 || screenAngle === -90) {
-    upComp = ux;
-    turnComp = -uy;
+    // Landscape-secondary (top edge on RIGHT)
+    uUp = ux;
+    uLeft = -uy;
   } else if (screenAngle === 180) {
-    upComp = -uy;
-    turnComp = ux;
+    // Upside-down portrait
+    uUp = -uy;
+    uLeft = ux;
   } else {
-    upComp = uy;
-    turnComp = -ux;
+    // Portrait (top edge UP)
+    uUp = uy;
+    uLeft = -ux;
   }
 
-  const uprightDeg = Math.atan2(turnComp, upComp) * (180 / Math.PI);
-  const flatDeg = Math.asin(Math.max(-1, Math.min(1, turnComp))) * (180 / Math.PI);
+  // Axis 1: Steering roll — stays exact 1:1 even when tilted forward/backward ±62° (only blends when lying nearly flat on a table)
+  const uprightSteer = Math.atan2(uLeft, uUp) * (180 / Math.PI);
+  const flatSteer = Math.asin(Math.max(-1, Math.min(1, uLeft))) * (180 / Math.PI);
+  const uprightBlend = Math.max(0, Math.min(1, (0.97 - Math.abs(uOut)) / 0.08));
+  const steerDeg = uprightSteer * uprightBlend + flatSteer * (1 - uprightBlend);
 
-  // Smoothly blend by screen uprightness:
-  // - Upright / slanted >= 55° like a real steering wheel (|uz| <= 0.57): exact 1:1 wheel angle
-  // - Flat like a tray (|uz| >= 0.82): exact tilt angle
-  const blend = Math.max(0, Math.min(1, (0.82 - Math.abs(uz)) / 0.25));
-  return uprightDeg * blend + flatDeg * (1 - blend);
+  // Axis 2: Orthogonal forward/backward pitch angle in degrees (-90° flat back .. 0° vertical .. +90° face down)
+  const pitchDeg = Math.asin(Math.max(-1, Math.min(1, -uOut))) * (180 / Math.PI);
+
+  return { steerDeg, pitchDeg };
+}
+
+export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
+  return computeGyroAxes(betaDeg, gammaDeg, screenAngle).steerDeg;
 }
 
 export class GyroController {
@@ -65,18 +91,33 @@ export class GyroController {
     this.active = false;
     this.gyroEnabled = false;
     this.hasFirstGyroSample = false;
+
+    // Calibration zeros (both steering & forward/back pitch!)
     this.zeroOffset = 0;
+    this.pitchZero = -30;
     this.rawAngle = 0;
-    this.smoothedSteer = 0;
+    this.rawPitch = -30;
+
+    // Smoothed outputs
     this.steer = 0;
-    this.accel = false;
-    this.brake = false;
+    this.smoothedSteer = 0;
+    this.tiltAccel = 0;
+    this.tiltBrake = 0;
+    this.smoothedTiltAccel = 0;
+    this.smoothedTiltBrake = 0;
+
+    // Button states (can be used anytime alongside tilt!)
+    this.accelBtn = false;
+    this.brakeBtn = false;
     this.nitro = false;
 
-    // Smooth, calm default steering tuning (not twitchy!)
-    this.sensitivity = 0.85;
-    this.deadzoneDeg = 3.8;
-    this.fullLockDeg = 68;
+    // Ergonomic corner-ready & smooth pitch tuning
+    this.sensitivity = 1.0;       // Slider 0.5x ~ 1.6x
+    this.deadzoneDeg = 3.0;       // Steady straights without lag
+    this.fullLockDeg = 46;        // Natural wrist turn reaches full cornering lock!
+    this.pitchControlEnabled = true;
+    this.pitchDeadzoneDeg = 4.5;  // Comfortable neutral coasting band
+    this.pitchFullRangeDeg = 25;  // +25° forward = 100% gas, -25° back = 100% brake/reverse
     this.inverted = false;
     this.hapticsEnabled = true;
 
@@ -90,9 +131,19 @@ export class GyroController {
     this._pingTimer = null;
   }
 
+  getEffectiveAccel() {
+    const tiltVal = this.pitchControlEnabled ? this.smoothedTiltAccel : 0;
+    return Math.max(this.accelBtn ? 1 : 0, tiltVal);
+  }
+
+  getEffectiveBrake() {
+    const tiltVal = this.pitchControlEnabled ? this.smoothedTiltBrake : 0;
+    return Math.max(this.brakeBtn ? 1 : 0, tiltVal);
+  }
+
   initUI() {
-    this._bindPedal('btn-ctrl-brake', 'brake', 12);
-    this._bindPedal('btn-ctrl-accel', 'accel', 10);
+    this._bindPedal('btn-ctrl-brake', 'brakeBtn', 12);
+    this._bindPedal('btn-ctrl-accel', 'accelBtn', 10);
     this._bindPedal('btn-ctrl-nitro', 'nitro', 16);
 
     const btnGyro = document.getElementById('btn-enable-gyro');
@@ -103,6 +154,26 @@ export class GyroController {
       btnCal.addEventListener('click', () => {
         this.calibrateZero();
         this.vibrate(22);
+      });
+    }
+
+    const btnPitchToggle = document.getElementById('btn-toggle-pitch');
+    if (btnPitchToggle) {
+      btnPitchToggle.addEventListener('click', () => {
+        this.pitchControlEnabled = !this.pitchControlEnabled;
+        btnPitchToggle.classList.toggle('bg-emerald-500/25', this.pitchControlEnabled);
+        btnPitchToggle.classList.toggle('border-emerald-400/60', this.pitchControlEnabled);
+        btnPitchToggle.classList.toggle('text-emerald-200', this.pitchControlEnabled);
+        const lbl = document.getElementById('pitch-toggle-label');
+        if (lbl) lbl.textContent = this.pitchControlEnabled ? '기울임 가감속 ON' : '기울임 가감속 OFF';
+        if (!this.pitchControlEnabled) {
+          this.tiltAccel = 0;
+          this.tiltBrake = 0;
+          this.smoothedTiltAccel = 0;
+          this.smoothedTiltBrake = 0;
+          this.updatePitchUI(0);
+        }
+        this.vibrate(14);
       });
     }
 
@@ -126,7 +197,7 @@ export class GyroController {
       const valEl = document.getElementById('gyro-sens-val');
       if (valEl) valEl.textContent = this.sensitivity.toFixed(2) + 'x';
       sensSlider.addEventListener('input', e => {
-        this.sensitivity = parseFloat(e.target.value) || 0.85;
+        this.sensitivity = parseFloat(e.target.value) || 1.0;
         if (valEl) valEl.textContent = this.sensitivity.toFixed(2) + 'x';
       });
     }
@@ -155,21 +226,31 @@ export class GyroController {
       });
     }
 
-    // Smooth Interactive Drag on Center Steering Wheel (fallback / desktop preview)
+    // Touch-drag fallback on center wheel (horizontal = steer, vertical = pitch gas/brake preview!)
     const wheelZone = document.getElementById('ctrl-wheel-zone');
     if (wheelZone) {
+      let dragStartY = 0;
       wheelZone.addEventListener('pointerdown', ev => {
         this.draggingWheel = true;
         this.dragStartX = ev.clientX;
+        dragStartY = ev.clientY;
         try { wheelZone.setPointerCapture(ev.pointerId); } catch {}
       });
       wheelZone.addEventListener('pointermove', ev => {
         if (!this.draggingWheel) return;
         const dx = ev.clientX - this.dragStartX;
-        const raw = Math.max(-1, Math.min(1, dx / 145));
-        this.steer = Math.sign(raw) * (0.45 * Math.abs(raw) + 0.55 * raw * raw);
-        this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.35;
+        const dy = dragStartY - ev.clientY; // drag up = tilt forward (gas), drag down = tilt back (brake/reverse)
+        const rawX = Math.max(-1, Math.min(1, dx / 115));
+        this.steer = Math.sign(rawX) * (0.55 * Math.abs(rawX) + 0.45 * rawX * rawX);
+        this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.45;
         this.updateWheelUI();
+
+        if (!this.gyroEnabled && this.pitchControlEnabled) {
+          const rawY = Math.max(-1, Math.min(1, dy / 90));
+          this.smoothedTiltAccel = rawY > 0.12 ? (rawY - 0.12) / 0.88 : 0;
+          this.smoothedTiltBrake = rawY < -0.12 ? (-rawY - 0.12) / 0.88 : 0;
+          this.updatePitchUI(rawY * 25);
+        }
       });
       const stopDrag = () => {
         if (!this.draggingWheel) return;
@@ -177,7 +258,10 @@ export class GyroController {
         if (!this.gyroEnabled) {
           this.steer = 0;
           this.smoothedSteer = 0;
+          this.smoothedTiltAccel = 0;
+          this.smoothedTiltBrake = 0;
           this.updateWheelUI();
+          this.updatePitchUI(0);
         }
       };
       wheelZone.addEventListener('pointerup', stopDrag);
@@ -190,13 +274,13 @@ export class GyroController {
       }
     });
 
-    // 50Hz smooth transmission
+    // 50Hz smooth simultaneous steering + analog gas/brake transmission
     this._txTimer = setInterval(() => {
       if (!this.active) return;
       this.network.sendControlPacket({
         steer: this.smoothedSteer,
-        accel: this.accel,
-        brake: this.brake,
+        accel: this.getEffectiveAccel(),
+        brake: this.getEffectiveBrake(),
         nitro: this.nitro
       });
     }, 20);
@@ -245,8 +329,8 @@ export class GyroController {
     if (!this.active) return;
     this.network.sendControlPacket({
       steer: this.smoothedSteer,
-      accel: this.accel,
-      brake: this.brake,
+      accel: this.getEffectiveAccel(),
+      brake: this.getEffectiveBrake(),
       nitro: this.nitro,
       action
     });
@@ -260,9 +344,11 @@ export class GyroController {
 
   deactivate() {
     this.active = false;
-    this.accel = false;
-    this.brake = false;
+    this.accelBtn = false;
+    this.brakeBtn = false;
     this.nitro = false;
+    this.smoothedTiltAccel = 0;
+    this.smoothedTiltBrake = 0;
     this.network.disconnectController();
     this._releaseWakeLock();
   }
@@ -279,11 +365,17 @@ export class GyroController {
 
   calibrateZero() {
     this.zeroOffset = this.rawAngle;
+    this.pitchZero = this.rawPitch;
     this.steer = 0;
     this.smoothedSteer = 0;
+    this.tiltAccel = 0;
+    this.tiltBrake = 0;
+    this.smoothedTiltAccel = 0;
+    this.smoothedTiltBrake = 0;
     this.updateWheelUI();
+    this.updatePitchUI(0);
     const hint = document.getElementById('ctrl-hint');
-    if (hint) hint.textContent = '영점이 맞춰졌습니다! 부드럽게 좌우로 핸들을 돌려보세요.';
+    if (hint) hint.textContent = '핸들 좌우 & 앞뒤 기울기 영점 완료! 앞으로 기울여 가속, 뒤로 기울여 감속/후진하세요.';
   }
 
   async enableGyroscope() {
@@ -303,7 +395,7 @@ export class GyroController {
         btn.classList.remove('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
         btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
       }
-      if (hint) hint.textContent = '부드러운 정밀 조향이 활성화되었습니다. 천천히 핸들을 꺾어보세요!';
+      if (hint) hint.textContent = '좌우: 핸들링 · 앞으로 기울임: 가속 · 뒤로 기울임: 감속/정지 시 후진 (동시 인식!)';
       this.vibrate([18, 36, 18]);
     };
 
@@ -366,35 +458,60 @@ export class GyroController {
     if (ev.beta === null && ev.gamma === null) return;
 
     const screenAngle = getScreenOrientationAngle();
-    const angle = computeSteeringWheelDegrees(ev.beta, ev.gamma, screenAngle);
-    this.rawAngle = angle;
+    const { steerDeg, pitchDeg } = computeGyroAxes(ev.beta, ev.gamma, screenAngle);
 
+    this.rawAngle = steerDeg;
+    this.rawPitch = pitchDeg;
+
+    // Auto-calibrate BOTH steering center and comfortable holding pitch on first sample!
     if (!this.hasFirstGyroSample) {
       this.hasFirstGyroSample = true;
-      this.zeroOffset = angle;
+      this.zeroOffset = steerDeg;
+      this.pitchZero = pitchDeg;
     }
 
-    let delta = wrapAngleDeg(angle - this.zeroOffset);
-    if (this.inverted) delta = -delta;
+    // --- 1) STEERING (Left / Right) ---
+    let sDelta = wrapAngleDeg(steerDeg - this.zeroOffset);
+    if (this.inverted) sDelta = -sDelta;
 
-    // Comfortable center deadzone so straights are rock-solid
-    if (Math.abs(delta) <= this.deadzoneDeg) {
-      delta = 0;
+    if (Math.abs(sDelta) <= this.deadzoneDeg) {
+      sDelta = 0;
     } else {
-      delta = Math.sign(delta) * (Math.abs(delta) - this.deadzoneDeg);
+      sDelta = Math.sign(sDelta) * (Math.abs(sDelta) - this.deadzoneDeg);
     }
 
-    // Wide full-lock range (68°) + gentle default sensitivity (0.85x)
-    const linear = Math.max(-1, Math.min(1, (delta / this.fullLockDeg) * this.sensitivity));
+    const sLinear = Math.max(-1, Math.min(1, (sDelta / this.fullLockDeg) * this.sensitivity));
+    const sAbs = Math.abs(sLinear);
+    // Smooth yet corner-capable curve: steady near center, strong authority on corners
+    const sCurve = Math.sign(sLinear) * (0.52 * sAbs + 0.48 * sAbs * sAbs);
 
-    // Smooth precision S-curve: ultra-gentle micro-corrections near center, full authority on hairpins
-    const absLin = Math.abs(linear);
-    const progressive = Math.sign(linear) * (0.35 * absLin + 0.65 * Math.pow(absLin, 2.15));
-
-    this.steer = progressive;
-    // Silky low-pass filter suppresses hand vibration without sluggishness
-    this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.22;
+    this.steer = sCurve;
+    this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.28;
     this.updateWheelUI();
+
+    // --- 2) ORTHOGONAL PITCH (Forward = Analog Gas, Backward = Analog Brake / Reverse) ---
+    const pDelta = pitchDeg - this.pitchZero; // positive = tilted forward away from driver
+    if (this.pitchControlEnabled) {
+      if (pDelta > this.pitchDeadzoneDeg) {
+        const norm = Math.min(1, (pDelta - this.pitchDeadzoneDeg) / this.pitchFullRangeDeg);
+        // Gentle progressive throttle curve (soft start, smooth build)
+        this.tiltAccel = 0.35 * norm + 0.65 * norm * norm;
+        this.tiltBrake = 0;
+      } else if (pDelta < -this.pitchDeadzoneDeg) {
+        const norm = Math.min(1, (-pDelta - this.pitchDeadzoneDeg) / this.pitchFullRangeDeg);
+        this.tiltBrake = 0.35 * norm + 0.65 * norm * norm;
+        this.tiltAccel = 0;
+      } else {
+        this.tiltAccel = 0;
+        this.tiltBrake = 0;
+      }
+      this.smoothedTiltAccel += (this.tiltAccel - this.smoothedTiltAccel) * 0.22;
+      this.smoothedTiltBrake += (this.tiltBrake - this.smoothedTiltBrake) * 0.22;
+    } else {
+      this.smoothedTiltAccel = 0;
+      this.smoothedTiltBrake = 0;
+    }
+    this.updatePitchUI(pDelta);
   }
 
   updateWheelUI() {
@@ -413,6 +530,48 @@ export class GyroController {
       const pct = 50 + this.smoothedSteer * 45;
       bar.style.left = `calc(${pct}% - 7px)`;
     }
+  }
+
+  updatePitchUI(pDeltaDeg) {
+    const accelPct = Math.round(this.getEffectiveAccel() * 100);
+    const brakePct = Math.round(this.getEffectiveBrake() * 100);
+
+    const pitchTxt = document.getElementById('ctrl-pitch-text');
+    if (pitchTxt) {
+      if (!this.pitchControlEnabled) {
+        pitchTxt.textContent = '버튼 전용';
+        pitchTxt.className = 'font-mono-race text-[11px] font-bold text-slate-400';
+      } else if (accelPct > 2) {
+        pitchTxt.textContent = `▲ 가속 ${accelPct}%`;
+        pitchTxt.className = 'font-mono-race text-[11px] font-bold text-emerald-400';
+      } else if (brakePct > 2) {
+        pitchTxt.textContent = `▼ 감속/후진 ${brakePct}%`;
+        pitchTxt.className = 'font-mono-race text-[11px] font-bold text-rose-400';
+      } else {
+        pitchTxt.textContent = `중립 (${Math.round(pDeltaDeg)}°)`;
+        pitchTxt.className = 'font-mono-race text-[11px] font-bold text-slate-300';
+      }
+    }
+
+    const dot = document.getElementById('ctrl-pitch-dot');
+    if (dot) {
+      const clamped = Math.max(-1, Math.min(1, pDeltaDeg / (this.pitchDeadzoneDeg + this.pitchFullRangeDeg)));
+      // Center = 50%, forward (+1) = right (92%), backward (-1) = left (8%)
+      const pct = 50 + clamped * 44;
+      dot.style.left = `calc(${pct}% - 6px)`;
+      dot.className =
+        accelPct > 2
+          ? 'absolute top-0 bottom-0 w-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+          : brakePct > 2
+            ? 'absolute top-0 bottom-0 w-3 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]'
+            : 'absolute top-0 bottom-0 w-3 rounded-full bg-slate-200';
+    }
+
+    // Also mirror live analog tilt/button level directly into the left & right pedal fills!
+    const aFill = document.getElementById('ctrl-accel-fill');
+    if (aFill) aFill.style.height = `${accelPct}%`;
+    const bFill = document.getElementById('ctrl-brake-fill');
+    if (bFill) bFill.style.height = `${brakePct}%`;
   }
 
   updateTelemetry(d) {
@@ -439,14 +598,6 @@ export class GyroController {
     if (typeof d.nitroCharge === 'number') {
       const bar = document.getElementById('ctrl-nitro-fill');
       if (bar) bar.style.width = `${Math.round(d.nitroCharge * 100)}%`;
-    }
-    if (typeof d.throttlePct === 'number') {
-      const bar = document.getElementById('ctrl-accel-fill');
-      if (bar) bar.style.height = `${d.throttlePct}%`;
-    }
-    if (typeof d.brakePct === 'number') {
-      const bar = document.getElementById('ctrl-brake-fill');
-      if (bar) bar.style.height = `${d.brakePct}%`;
     }
 
     if (typeof d.rpmPct === 'number') {

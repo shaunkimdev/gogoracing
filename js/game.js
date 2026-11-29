@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { createSkyTexture } from './textures.js?v=2.1';
-import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.1';
-import { buildPlayerCockpit } from './cockpit.js?v=2.1';
-import { createAICars, ParticleSystem } from './cars.js?v=2.1';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.1';
+import { createSkyTexture } from './textures.js?v=2.2';
+import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.2';
+import { buildPlayerCockpit } from './cockpit.js?v=2.2';
+import { createAICars, ParticleSystem } from './cars.js?v=2.2';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.2';
 
 export function formatTime(sec) {
   if (!isFinite(sec) || sec < 0) return '00:00.0';
@@ -81,14 +81,16 @@ export class RacingGame {
     this.themeKeys = ['sunset', 'day', 'night'];
     this.themeIndex = 0;
     this.qualityMode = 'high'; // 'high' | 'balanced'
+    this.cornerAssist = true;  // Gentle racing cornering assist (toggleable!)
     this.showroomMode = true;  // Cinematic 3D orbit around selected car while in Start/Garage modal
     this._showroomAngle = 0.65;
+    this._stoppedTimer = 0;
 
     this.remoteInput = {
       connected: false,
       steer: 0,
-      accel: false,
-      brake: false,
+      accel: 0,      // Analog 0..1 (from forward phone tilt OR right pedal button)
+      brake: 0,      // Analog 0..1 (from backward phone tilt OR left pedal button)
       nitro: false,
       lastPacketAt: 0
     };
@@ -323,11 +325,24 @@ export class RacingGame {
     this.renderer.setSize(w, h);
   }
 
+  toggleCornerAssist() {
+    this.cornerAssist = !this.cornerAssist;
+    const lbl = document.getElementById('assist-label');
+    if (lbl) lbl.textContent = this.cornerAssist ? '코너 어시스트 ON' : '코너 어시스트 OFF';
+    if (this.onToast) {
+      this.onToast(this.cornerAssist ? '코너 어시스트 ON (부드러운 코너 추적 지원)' : '코너 어시스트 OFF (수동 정밀 주행)');
+    }
+  }
+
   applyRemoteInput(data) {
     this.remoteInput.connected = true;
     this.remoteInput.steer = Math.max(-1, Math.min(1, Number(data.steer) || 0));
-    this.remoteInput.accel = Boolean(data.accel);
-    this.remoteInput.brake = Boolean(data.brake);
+    this.remoteInput.accel = typeof data.accel === 'number'
+      ? Math.max(0, Math.min(1, data.accel))
+      : (data.accel ? 1 : 0);
+    this.remoteInput.brake = typeof data.brake === 'number'
+      ? Math.max(0, Math.min(1, data.brake))
+      : (data.brake ? 1 : 0);
     this.remoteInput.nitro = Boolean(data.nitro);
     this.remoteInput.lastPacketAt = Date.now();
 
@@ -343,8 +358,8 @@ export class RacingGame {
   clearRemoteConnection() {
     this.remoteInput.connected = false;
     this.remoteInput.steer = 0;
-    this.remoteInput.accel = false;
-    this.remoteInput.brake = false;
+    this.remoteInput.accel = 0;
+    this.remoteInput.brake = 0;
     this.remoteInput.nitro = false;
   }
 
@@ -377,6 +392,7 @@ export class RacingGame {
     s.cameraShake = 0;
     s.accelPitch = 0;
     s.wrongWay = false;
+    this._stoppedTimer = 1.0;
 
     this.aiCars.forEach(ai => {
       ai.t = ai.startT;
@@ -499,15 +515,15 @@ export class RacingGame {
       }
     }
 
-    // 1) Smooth Progressive Keyboard + Smartphone Gyro Input Merging
+    // 1) Smooth Progressive Keyboard + Analog Smartphone Gyro Input Merging
     const useRemote = this.remoteInput.connected && (Date.now() - this.remoteInput.lastPacketAt < 2500);
 
-    // Smooth keyboard steering ramp (zero abrupt snapping!)
+    // Smooth keyboard steering ramp
     const keySteerTarget = (this.keyInput.right ? 1 : 0) - (this.keyInput.left ? 1 : 0);
     if (keySteerTarget !== 0) {
-      s.keySteerAxis += Math.sign(keySteerTarget - s.keySteerAxis) * Math.min(Math.abs(keySteerTarget - s.keySteerAxis), dt * 2.8);
+      s.keySteerAxis += Math.sign(keySteerTarget - s.keySteerAxis) * Math.min(Math.abs(keySteerTarget - s.keySteerAxis), dt * 3.8);
     } else {
-      s.keySteerAxis += -Math.sign(s.keySteerAxis) * Math.min(Math.abs(s.keySteerAxis), dt * 4.6);
+      s.keySteerAxis += -Math.sign(s.keySteerAxis) * Math.min(Math.abs(s.keySteerAxis), dt * 5.8);
     }
 
     let targetSteer = useRemote ? this.remoteInput.steer : 0;
@@ -515,94 +531,140 @@ export class RacingGame {
       targetSteer = Math.abs(s.keySteerAxis) > Math.abs(targetSteer) ? s.keySteerAxis : targetSteer;
     }
 
-    const gasPressed = (useRemote && this.remoteInput.accel) || this.keyInput.accel;
-    const brakePressed = (useRemote && this.remoteInput.brake) || this.keyInput.brake;
+    // Continuous analog target throttle [0..1] & brake [0..1] (forward/backward phone tilt OR pedal buttons OR keyboard)
+    const targetThrottle = Math.max(this.keyInput.accel ? 1 : 0, useRemote ? this.remoteInput.accel : 0);
+    const targetBrake = Math.max(this.keyInput.brake ? 1 : 0, useRemote ? this.remoteInput.brake : 0);
     const nitroWant = (useRemote && this.remoteInput.nitro) || this.keyInput.nitro;
 
-    // 2) Smooth Analog Throttle & Brake Pedal Ramping (NO abrupt jerks!)
-    if (gasPressed) {
-      s.throttleAxis = Math.min(1, s.throttleAxis + dt * p.throttleRampUp);
+    // 2) Velvety Smooth Analog Throttle & Brake Pedal Ramping (zero sudden lurch!)
+    if (targetThrottle > s.throttleAxis) {
+      s.throttleAxis = Math.min(targetThrottle, s.throttleAxis + dt * p.throttleRampUp);
     } else {
-      s.throttleAxis = Math.max(0, s.throttleAxis - dt * 3.2);
+      s.throttleAxis = Math.max(targetThrottle, s.throttleAxis - dt * 2.6);
     }
 
-    if (brakePressed) {
-      s.brakeAxis = Math.min(1, s.brakeAxis + dt * p.brakeRampUp);
+    if (targetBrake > s.brakeAxis) {
+      s.brakeAxis = Math.min(targetBrake, s.brakeAxis + dt * p.brakeRampUp);
     } else {
-      s.brakeAxis = Math.max(0, s.brakeAxis - dt * 4.2);
+      s.brakeAxis = Math.max(targetBrake, s.brakeAxis - dt * 3.2);
     }
 
-    // 3) Speed-Adaptive Smooth Steering Filter (calm & planted at high speed!)
-    const absSpdNow = Math.abs(s.speed);
-    const speedRatioNow = Math.min(1, absSpdNow / p.maxSpeedMs);
-    const steerFollowRate = (useRemote ? 6.5 : 5.2) * (1 - 0.35 * speedRatioNow);
+    // 3) Crisp, Responsive Yet Smooth Steering Follow (tracks corners effortlessly!)
+    const steerFollowRate = useRemote ? 10.5 : 7.2;
     s.steerAngle += (targetSteer - s.steerAngle) * Math.min(1, dt * steerFollowRate);
 
     // DRS / Nitro Boost
-    if (s.started && !s.finished && nitroWant && s.throttleAxis > 0.3 && s.nitroCharge > 0.04) {
+    if (s.started && !s.finished && nitroWant && s.throttleAxis > 0.25 && s.nitroCharge > 0.04) {
       s.nitroActive = true;
-      s.nitroCharge = Math.max(0, s.nitroCharge - dt * 0.30);
+      s.nitroCharge = Math.max(0, s.nitroCharge - dt * 0.28);
     } else {
       s.nitroActive = false;
-      const regen = s.brakeAxis > 0.2 ? 0.11 : (s.slipstream ? 0.14 : 0.045);
+      const regen = s.brakeAxis > 0.15 ? 0.10 : (s.slipstream ? 0.14 : 0.045);
       s.nitroCharge = Math.min(1, s.nitroCharge + dt * regen);
     }
 
-    // 4) Smooth Realistic Acceleration, Braking, Aerodynamic Drag & Coasting Physics
+    // Pre-fetch nearest track info so corner assist & surface grip can use it smoothly
+    const preInfo = this._findNearestTrackInfo(s.pos, s.trackT);
+
+    // 4) Smooth Realistic Acceleration, Progressive Braking, Reverse-on-Stop & Corner-Capable Steering
     const prevSpeed = s.speed;
     if (s.started && !s.finished) {
-      const boostAdd = s.nitroActive ? p.nitroBonusMs : (s.slipstream ? 4.2 : 0);
-      const topSpeed = (s.offTrack ? 38 : p.maxSpeedMs) + boostAdd;
+      const boostAdd = s.nitroActive ? p.nitroBonusMs : (s.slipstream ? 3.8 : 0);
+      const topSpeed = (s.offTrack ? 36 : p.maxSpeedMs) + boostAdd;
 
-      // Progressive torque curve + smooth aerodynamic drag
-      if (s.throttleAxis > 0.01) {
-        const spFrac = Math.max(0, Math.min(1, s.speed / topSpeed));
-        // Smooth realistic power curve (strong low-mid pull, graceful top-end climb)
-        const torqueCurve = 1.0 - 0.62 * Math.pow(spFrac, 1.15);
-        const surfaceMult = s.offTrack ? 0.48 : 1.0;
-        const nitroMult = s.nitroActive ? 1.32 : 1.0;
-        s.speed += p.accelBase * surfaceMult * nitroMult * torqueCurve * s.throttleAxis * dt;
+      // Track how long car has been at rest so backward tilt cleanly enters Reverse (R)
+      if (Math.abs(s.speed) < 0.45) {
+        this._stoppedTimer = Math.min(1.0, this._stoppedTimer + dt);
+      } else if (s.speed > 0.6) {
+        this._stoppedTimer = 0;
       }
 
-      // Progressive smooth hydraulic braking / gentle reverse
-      if (s.brakeAxis > 0.01) {
-        if (s.speed > 0.8) {
-          s.speed = Math.max(0, s.speed - p.brakeDecel * s.brakeAxis * dt);
+      // Forward Acceleration (or braking out of reverse)
+      if (s.throttleAxis > 0.01) {
+        if (s.speed < -0.15) {
+          // Smoothly brake reverse to stop before accelerating forward
+          s.speed = Math.min(0, s.speed + p.brakeDecel * s.throttleAxis * dt);
         } else {
-          s.speed = Math.max(-14, s.speed - 9.5 * s.brakeAxis * dt);
+          const spFrac = Math.max(0, Math.min(1, s.speed / topSpeed));
+          const torqueCurve = 1.0 - 0.56 * Math.pow(spFrac, 1.1);
+          const surfaceMult = s.offTrack ? 0.50 : 1.0;
+          const nitroMult = s.nitroActive ? 1.32 : 1.0;
+          s.speed += p.accelBase * surfaceMult * nitroMult * torqueCurve * s.throttleAxis * dt;
         }
       }
 
-      // Natural aerodynamic drag (proportional to v²) + gentle rolling resistance coasting
+      // Progressive Smooth Braking while moving forward, OR Smooth Analog Reverse when stopped!
+      if (s.brakeAxis > 0.01) {
+        if (s.speed > 0.45) {
+          s.speed = Math.max(0, s.speed - p.brakeDecel * s.brakeAxis * dt);
+        } else if (this._stoppedTimer >= 0.18 || s.speed < -0.05) {
+          // Stopped (or already reversing) + tilting phone back -> Smooth analog Reverse proportional to tilt!
+          const maxRev = (p.maxReverseMs || 16) * s.brakeAxis;
+          const revAccel = p.reverseAccel || 6.0;
+          if (-s.speed < maxRev) {
+            s.speed = Math.max(-maxRev, s.speed - revAccel * s.brakeAxis * dt);
+          } else {
+            // Gently coast down toward target proportional reverse speed
+            s.speed += 3.5 * dt;
+          }
+        }
+      }
+
+      // Gentle realistic aerodynamic drag + smooth natural coasting
       const dragForce = p.aeroDrag * s.speed * Math.abs(s.speed);
-      const rollingRes = (s.offTrack ? 4.8 : 0.85) * Math.sign(s.speed);
-      const engineBrake = (s.throttleAxis < 0.05 && s.brakeAxis < 0.05 && Math.abs(s.speed) > 0.2)
-        ? 1.65 * Math.sign(s.speed)
+      const rollingRes = (s.offTrack ? 4.2 : 0.55) * Math.sign(s.speed);
+      const engineBrake = (s.throttleAxis < 0.04 && s.brakeAxis < 0.04 && Math.abs(s.speed) > 0.15)
+        ? 0.95 * Math.sign(s.speed)
         : 0;
 
-      const decelTotal = (dragForce + rollingRes + engineBrake) * dt;
-      if (Math.abs(decelTotal) > Math.abs(s.speed) && s.throttleAxis < 0.05 && s.brakeAxis < 0.05) {
+      // Subtle natural cornering tire scrub (prevents flying straight off tight bends when steering hard)
+      const cornerScrub = s.speed > 26
+        ? Math.abs(s.steerAngle) * Math.abs(s.steerAngle) * (s.speed - 22) * 0.085
+        : 0;
+
+      const decelTotal = (dragForce + rollingRes + engineBrake + cornerScrub) * dt;
+      if (Math.abs(decelTotal) > Math.abs(s.speed) && s.throttleAxis < 0.04 && s.brakeAxis < 0.04) {
         s.speed = 0;
       } else {
         s.speed -= decelTotal;
       }
 
-      if (s.offTrack && s.speed > 38) {
-        s.speed -= 14 * dt;
+      if (s.offTrack && s.speed > 36) {
+        s.speed -= 10 * dt;
       }
-      s.speed = Math.max(-14, Math.min(topSpeed, s.speed));
+      s.speed = Math.max(-(p.maxReverseMs || 16), Math.min(topSpeed, s.speed));
 
-      // Smooth Speed-Damped Steering Yaw (no sudden snapping!)
+      // Corner-Capable Speed-Balanced Yaw Rate (comfortably clears hairpins & fast sweepers!)
       const absSpd = Math.abs(s.speed);
-      const lowSpeedRamp = Math.min(1, absSpd / 11.0);
-      const highSpeedLerp = Math.min(1, absSpd / p.maxSpeedMs);
-      const yawRate = lowSpeedRamp * (p.lowSpeedYaw * (1 - highSpeedLerp * 0.88) + p.highSpeedYaw * (highSpeedLerp * 0.88));
+      const lowSpeedRamp = Math.min(1, absSpd / 7.5);
+      const spRatio = Math.min(1, absSpd / p.maxSpeedMs);
+      const yawRate = lowSpeedRamp * (p.lowSpeedYaw * (1 - spRatio * 0.65) + p.highSpeedYaw * (spRatio * 0.65));
       const dirSign = s.speed >= 0 ? 1 : -1;
       s.heading -= s.steerAngle * yawRate * dt * dirSign;
 
-      // Car-specific smooth drift slip (higher on JDM / Muscle, planted on Prototype)
-      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 28) / 55) * p.driftFactor;
-      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 5.2);
+      // Subtle Racing Corner Assist (helps smoothly follow corner curvature without taking control!)
+      if (this.cornerAssist && s.speed > 8) {
+        const lookIdx = (preInfo.idx + 7) % TRACK_SAMPLES;
+        const lookTan = this.track.tangents[lookIdx];
+        const trackHeading = Math.atan2(-lookTan.x, -lookTan.z);
+        let angleErr = trackHeading - s.heading;
+        while (angleErr > Math.PI) angleErr -= Math.PI * 2;
+        while (angleErr < -Math.PI) angleErr += Math.PI * 2;
+
+        // Only assist when pointing generally forward along the circuit
+        if (Math.abs(angleErr) < 1.2) {
+          // Stronger gentle help when player is steering into the turn or drifting near track edges
+          const steeringSameDir = (angleErr * (-s.steerAngle)) > -0.05;
+          const edgeFactor = Math.max(0, (Math.abs(preInfo.lateral) - TRACK_HALF_WIDTH * 0.58) / (TRACK_HALF_WIDTH * 0.5));
+          const assistStrength = (steeringSameDir ? 0.52 + 0.65 * Math.abs(s.steerAngle) : 0.18) + edgeFactor * 0.35;
+          const assistDelta = Math.max(-0.85, Math.min(0.85, angleErr)) * assistStrength * dt;
+          s.heading += assistDelta;
+        }
+      }
+
+      // Car-specific smooth drift slip
+      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 32) / 55) * p.driftFactor;
+      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 5.5);
 
       const moveHeading = s.heading + s.lateralSlip;
       s.pos.x += -Math.sin(moveHeading) * s.speed * dt;

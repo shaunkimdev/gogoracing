@@ -238,12 +238,14 @@ export class RaceNetwork {
   }
 
   sendControlPacket({ steer, accel, brake, nitro = false, action = null }) {
+    const accelNum = typeof accel === 'number' ? Math.max(0, Math.min(1, accel)) : (accel ? 1 : 0);
+    const brakeNum = typeof brake === 'number' ? Math.max(0, Math.min(1, brake)) : (brake ? 1 : 0);
     const pkt = {
       type: 'ctrl',
       room: this.ctrlRoom,
       steer: Number(steer.toFixed(3)),
-      accel: Boolean(accel),
-      brake: Boolean(brake),
+      accel: Number(accelNum.toFixed(3)),
+      brake: Number(brakeNum.toFixed(3)),
       nitro: Boolean(nitro),
       action
     };

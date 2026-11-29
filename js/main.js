@@ -1,8 +1,8 @@
-import { SoundEngine } from './audio.js?v=2.1';
-import { RaceNetwork, generateRoomCode } from './network.js?v=2.1';
-import { GyroController } from './controller.js?v=2.1';
-import { RacingGame } from './game.js?v=2.1';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.1';
+import { SoundEngine } from './audio.js?v=2.2';
+import { RaceNetwork, generateRoomCode } from './network.js?v=2.2';
+import { GyroController } from './controller.js?v=2.2';
+import { RacingGame } from './game.js?v=2.2';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.2';
 
 function getRouteInfo() {
   const hash = window.location.hash || '';
@@ -372,6 +372,7 @@ function bootstrap() {
     on('btn-camera', () => game && game.toggleCamera());
     on('btn-theme', () => game && game.cycleTheme());
     on('btn-quality', () => game && game.toggleQuality());
+    on('btn-assist', () => game && game.toggleCornerAssist());
 
     on('btn-sound', () => {
       sound.init();
