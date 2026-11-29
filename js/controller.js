@@ -116,13 +116,13 @@ export class GyroController {
     this.brakeBtn = false;
     this.nitro = false;
 
-    // Ergonomic corner-ready & smooth pitch tuning
-    this.sensitivity = 1.0;       // Slider 0.5x ~ 1.6x
-    this.deadzoneDeg = 3.0;       // Steady straights without lag
-    this.fullLockDeg = 46;        // Natural wrist turn reaches full cornering lock!
+    // Anti-wobble calm steering + smooth pitch tuning
+    this.sensitivity = 0.80;      // Slider 0.4x ~ 1.5x (calm default!)
+    this.deadzoneDeg = 6.0;       // Absorbs natural hand tremor on straights
+    this.fullLockDeg = 58;        // Smooth progressive lock without over-sensitivity
     this.pitchControlEnabled = true;
-    this.pitchDeadzoneDeg = 4.5;  // Comfortable neutral coasting band
-    this.pitchFullRangeDeg = 25;  // +25° forward = 100% gas, -25° back = 100% brake/reverse
+    this.pitchDeadzoneDeg = 5.0;  // Comfortable neutral coasting band
+    this.pitchFullRangeDeg = 26;  // ±26° full analog gas / brake-reverse
     this.inverted = false;
     this.hapticsEnabled = true;
 
@@ -286,16 +286,21 @@ export class GyroController {
       }
     });
 
-    // Automatically trigger native fullscreen + landscape lock on first touch inside controller screen
+    // Automatically lock landscape & activate iOS gyro permission on first touch anywhere in controller view
     const cvEl = document.getElementById('controller-view');
     if (cvEl) {
       let triedAutoLock = false;
       cvEl.addEventListener(
         'pointerdown',
         () => {
-          if (!this.active || triedAutoLock) return;
-          triedAutoLock = true;
-          this.ensureLandscapeMode();
+          if (!this.active) return;
+          if (!this.gyroEnabled) {
+            this.enableGyroscope(false);
+          }
+          if (!triedAutoLock) {
+            triedAutoLock = true;
+            this.ensureLandscapeMode();
+          }
         },
         { passive: true }
       );
@@ -370,6 +375,8 @@ export class GyroController {
     this.connectToRoom(roomCode);
     this._requestWakeLock();
     this._tryLockLandscape();
+    // Auto-enable gyroscope immediately on supported devices (Android/Chrome); iOS activates on first tap anywhere
+    this.enableGyroscope(true);
   }
 
   deactivate() {
@@ -415,12 +422,14 @@ export class GyroController {
     if (hint) hint.textContent = '핸들 좌우 & 앞뒤 기울기 영점 완료! 앞으로 기울여 가속, 뒤로 기울여 감속/후진하세요.';
   }
 
-  async enableGyroscope() {
+  async enableGyroscope(isAutoAttempt = false) {
+    if (this.gyroEnabled) return;
     const lbl = document.getElementById('gyro-btn-label');
     const btn = document.getElementById('btn-enable-gyro');
     const hint = document.getElementById('ctrl-hint');
 
     const activateSensor = () => {
+      if (this.gyroEnabled) return;
       this.gyroEnabled = true;
       this.hasFirstGyroSample = false;
       window.removeEventListener('deviceorientation', this._onDeviceOrientation);
@@ -430,15 +439,22 @@ export class GyroController {
         btn.classList.remove('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
         btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
       }
-      if (hint) hint.textContent = '좌우: 핸들링 · 앞으로 기울임: 가속 · 뒤로 기울임: 감속/정지 시 후진 (동시 인식!)';
+      if (hint) hint.textContent = '자이로 자동 활성화됨 · 좌우: 부드러운 핸들 · 앞/뒤: 가속·감속·후진';
       this.vibrate([18, 36, 18]);
       this._requestWakeLock();
-      this.ensureLandscapeMode();
+      if (!isAutoAttempt) {
+        this.ensureLandscapeMode();
+      }
     };
 
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (isAutoAttempt) {
+        // iOS Safari strictly requires a tap gesture before requestPermission(); arm instant 1-tap activation
+        if (lbl) lbl.textContent = '화면 터치 시 자이로 시작';
+        if (hint) hint.textContent = 'iOS 정책상 화면을 한 번만 터치하면 자이로 핸들이 자동으로 켜집니다!';
+        return;
+      }
       try {
-        // Call requestPermission synchronously within click gesture for iOS Safari
         const res = await DeviceOrientationEvent.requestPermission();
         if (res === 'granted') {
           activateSensor();
@@ -538,11 +554,13 @@ export class GyroController {
 
     const sLinear = Math.max(-1, Math.min(1, (sDelta / this.fullLockDeg) * this.sensitivity));
     const sAbs = Math.abs(sLinear);
-    // Smooth yet corner-capable curve: steady near center, strong authority on corners
-    const sCurve = Math.sign(sLinear) * (0.52 * sAbs + 0.48 * sAbs * sAbs);
+    // Ultra-calm cubic precision center curve: eliminates straight-line hand wobble while keeping full corner lock!
+    const sCurve = Math.sign(sLinear) * (0.20 * sAbs + 0.80 * Math.pow(sAbs, 2.2));
 
     this.steer = sCurve;
-    this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.28;
+    // Adaptive low-pass filter: heavy damping near center (anti-wobble), crisp tracking in deep corners
+    const alpha = 0.10 + 0.14 * Math.min(1, Math.abs(sCurve) * 1.6);
+    this.smoothedSteer += (this.steer - this.smoothedSteer) * alpha;
     this.updateWheelUI();
 
     // --- 2) ORTHOGONAL PITCH (Forward = Analog Gas, Backward = Analog Brake / Reverse) ---
@@ -683,6 +701,9 @@ export class GyroController {
         : 'w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot';
     }
     if (txt) txt.textContent = text;
+    if (ok && !this.gyroEnabled) {
+      this.enableGyroscope(true);
+    }
   }
 
   vibrate(pattern, minGapMs = 60) {

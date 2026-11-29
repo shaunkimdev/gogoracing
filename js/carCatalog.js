@@ -22,8 +22,8 @@ export const CAR_CATALOG = [
       brakeDecel: 12.8,        // Progressive, smooth deceleration
       reverseAccel: 6.2,       // Smooth reverse torque
       maxReverseMs: 16.0,      // ~58 km/h max reverse
-      lowSpeedYaw: 1.78,       // Crisp hairpin turn-in
-      highSpeedYaw: 1.05,      // Confidently follows fast corners
+      lowSpeedYaw: 1.38,       // Smooth, confident hairpin turn-in without wobble
+      highSpeedYaw: 0.72,      // Rock-steady on straights & smooth fast sweepers
       grip: 0.92,
       driftFactor: 0.06,
       aeroDrag: 0.00046,
@@ -61,8 +61,8 @@ export const CAR_CATALOG = [
       brakeDecel: 13.2,
       reverseAccel: 6.5,
       maxReverseMs: 17.0,
-      lowSpeedYaw: 1.70,
-      highSpeedYaw: 1.00,
+      lowSpeedYaw: 1.32,
+      highSpeedYaw: 0.66,
       grip: 0.90,
       driftFactor: 0.055,
       aeroDrag: 0.00040,
@@ -100,8 +100,8 @@ export const CAR_CATALOG = [
       brakeDecel: 12.2,
       reverseAccel: 6.0,
       maxReverseMs: 15.5,
-      lowSpeedYaw: 1.92,       // Ultra-agile turn-in
-      highSpeedYaw: 1.14,
+      lowSpeedYaw: 1.48,       // Agile yet stable turn-in
+      highSpeedYaw: 0.78,
       grip: 0.86,
       driftFactor: 0.11,
       aeroDrag: 0.00050,
@@ -139,8 +139,8 @@ export const CAR_CATALOG = [
       brakeDecel: 15.0,        // Prototype carbon brakes (still smooth!)
       reverseAccel: 6.4,
       maxReverseMs: 16.0,
-      lowSpeedYaw: 1.96,       // Razor-sharp corner tracking
-      highSpeedYaw: 1.22,
+      lowSpeedYaw: 1.52,       // Planted corner tracking
+      highSpeedYaw: 0.82,
       grip: 0.98,
       driftFactor: 0.03,
       aeroDrag: 0.00044,
@@ -178,8 +178,8 @@ export const CAR_CATALOG = [
       brakeDecel: 11.4,
       reverseAccel: 5.8,
       maxReverseMs: 15.0,
-      lowSpeedYaw: 1.66,
-      highSpeedYaw: 0.96,
+      lowSpeedYaw: 1.28,
+      highSpeedYaw: 0.64,
       grip: 0.86,
       driftFactor: 0.095,
       aeroDrag: 0.00050,

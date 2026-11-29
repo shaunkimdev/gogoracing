@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { createSkyTexture } from './textures.js?v=2.4';
-import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.4';
-import { buildPlayerCockpit } from './cockpit.js?v=2.4';
-import { createAICars, ParticleSystem } from './cars.js?v=2.4';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.4';
+import { createSkyTexture } from './textures.js?v=2.5';
+import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.5';
+import { buildPlayerCockpit } from './cockpit.js?v=2.5';
+import { createAICars, ParticleSystem } from './cars.js?v=2.5';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.5';
 
 export function formatTime(sec) {
   if (!isFinite(sec) || sec < 0) return '00:00.0';
@@ -122,6 +122,7 @@ export class RacingGame {
       brakeAxis: 0,
       keySteerAxis: 0,
       steerAngle: 0,
+      yawVel: 0,
       lateralSlip: 0,
       trackT: 0,
       lastTrackT: 0,
@@ -377,6 +378,7 @@ export class RacingGame {
     s.brakeAxis = 0;
     s.keySteerAxis = 0;
     s.steerAngle = 0;
+    s.yawVel = 0;
     s.lateralSlip = 0;
     s.trackT = startIdx / TRACK_SAMPLES;
     s.lastTrackT = s.trackT;
@@ -549,8 +551,9 @@ export class RacingGame {
       s.brakeAxis = Math.max(targetBrake, s.brakeAxis - dt * 3.2);
     }
 
-    // 3) Crisp, Responsive Yet Smooth Steering Follow (tracks corners effortlessly!)
-    const steerFollowRate = useRemote ? 10.5 : 7.2;
+    // 3) Anti-wobble Damped Steering Follow (calm on straights, responsive in corners)
+    const speedNorm = Math.min(1, Math.abs(s.speed) / p.maxSpeedMs);
+    const steerFollowRate = (useRemote ? 5.6 : 5.2) * (1 - 0.25 * speedNorm);
     s.steerAngle += (targetSteer - s.steerAngle) * Math.min(1, dt * steerFollowRate);
 
     // DRS / Nitro Boost
@@ -634,37 +637,48 @@ export class RacingGame {
       }
       s.speed = Math.max(-(p.maxReverseMs || 16), Math.min(topSpeed, s.speed));
 
-      // Corner-Capable Speed-Balanced Yaw Rate (comfortably clears hairpins & fast sweepers!)
+      // Overdamped Rotational Chassis Inertia (eliminates left-right fishtail wobble!)
       const absSpd = Math.abs(s.speed);
-      const lowSpeedRamp = Math.min(1, absSpd / 7.5);
+      const lowSpeedRamp = Math.min(1, absSpd / 8.5);
       const spRatio = Math.min(1, absSpd / p.maxSpeedMs);
-      const yawRate = lowSpeedRamp * (p.lowSpeedYaw * (1 - spRatio * 0.65) + p.highSpeedYaw * (spRatio * 0.65));
+      const maxYaw = lowSpeedRamp * (p.lowSpeedYaw * (1 - spRatio * 0.72) + p.highSpeedYaw * (spRatio * 0.72));
       const dirSign = s.speed >= 0 ? 1 : -1;
-      s.heading -= s.steerAngle * yawRate * dt * dirSign;
+      let targetYawVel = -s.steerAngle * maxYaw * dirSign;
 
-      // Subtle Racing Corner Assist (helps smoothly follow corner curvature without taking control!)
-      if (this.cornerAssist && s.speed > 8) {
-        const lookIdx = (preInfo.idx + 7) % TRACK_SAMPLES;
-        const lookTan = this.track.tangents[lookIdx];
-        const trackHeading = Math.atan2(-lookTan.x, -lookTan.z);
-        let angleErr = trackHeading - s.heading;
+      // Smooth Zero-Oscillation Corner Curvature Feedforward Assist (calm on straights, effortless in bends!)
+      if (this.cornerAssist && s.speed > 9) {
+        const curTan = this.track.tangents[preInfo.idx];
+        const nextIdx = (preInfo.idx + 8) % TRACK_SAMPLES;
+        const nextTan = this.track.tangents[nextIdx];
+        const curH = Math.atan2(-curTan.x, -curTan.z);
+        const nextH = Math.atan2(-nextTan.x, -nextTan.z);
+
+        let curveDiff = nextH - curH;
+        while (curveDiff > Math.PI) curveDiff -= Math.PI * 2;
+        while (curveDiff < -Math.PI) curveDiff += Math.PI * 2;
+
+        let angleErr = curH - s.heading;
         while (angleErr > Math.PI) angleErr -= Math.PI * 2;
         while (angleErr < -Math.PI) angleErr += Math.PI * 2;
 
-        // Only assist when pointing generally forward along the circuit
-        if (Math.abs(angleErr) < 1.2) {
-          // Stronger gentle help when player is steering into the turn or drifting near track edges
-          const steeringSameDir = (angleErr * (-s.steerAngle)) > -0.05;
-          const edgeFactor = Math.max(0, (Math.abs(preInfo.lateral) - TRACK_HALF_WIDTH * 0.58) / (TRACK_HALF_WIDTH * 0.5));
-          const assistStrength = (steeringSameDir ? 0.52 + 0.65 * Math.abs(s.steerAngle) : 0.18) + edgeFactor * 0.35;
-          const assistDelta = Math.max(-0.85, Math.min(0.85, angleErr)) * assistStrength * dt;
-          s.heading += assistDelta;
+        // Only assist when pointing forward along the circuit
+        if (Math.abs(angleErr) < 1.15) {
+          // Distance between idx and nextIdx along track
+          const segDist = (8 / TRACK_SAMPLES) * this.track.length;
+          // Road's actual angular turn rate at current speed (0 on straights -> zero wobble!)
+          const roadYawRate = (curveDiff / Math.max(1, segDist)) * s.speed;
+          const gentleAlign = Math.max(-0.45, Math.min(0.45, angleErr)) * 0.30;
+          targetYawVel += roadYawRate * 0.48 + gentleAlign;
         }
       }
 
-      // Car-specific smooth drift slip
-      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 32) / 55) * p.driftFactor;
-      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 5.5);
+      // Smooth rotational inertia damping prevents rapid back-and-forth oscillation
+      s.yawVel += (targetYawVel - s.yawVel) * Math.min(1, dt * 4.8);
+      s.heading += s.yawVel * dt;
+
+      // Subtle, planted drift slip
+      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 36) / 60) * p.driftFactor * 0.65;
+      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 4.5);
 
       const moveHeading = s.heading + s.lateralSlip;
       s.pos.x += -Math.sin(moveHeading) * s.speed * dt;
@@ -920,7 +934,7 @@ export class RacingGame {
     c.group.rotation.order = 'YXZ';
     c.group.rotation.y = s.heading;
     c.group.rotation.x = s.pitch + s.accelPitch;
-    c.group.rotation.z = -s.steerAngle * 0.022 * Math.min(1, Math.abs(s.speed) / 45);
+    c.group.rotation.z = -s.steerAngle * 0.010 * Math.min(1, Math.abs(s.speed) / 55);
     c.group.updateMatrixWorld(true);
 
     // Move shadow-casting directional sun with player
@@ -991,13 +1005,13 @@ export class RacingGame {
     const shakeY = (Math.random() - 0.5) * s.cameraShake * 0.3;
 
     if (s.cameraMode === 0) {
-      // 1st-Person Driver Seat View (calm, refined G-force lean)
-      const leanX = -s.steerAngle * 0.038 * Math.min(1, kmh / 130);
+      // 1st-Person Driver Seat View (rock-steady horizon, minimal sway!)
+      const leanX = -s.steerAngle * 0.014 * Math.min(1, kmh / 140);
       const localCam = new THREE.Vector3(leanX + shakeX, 1.24 + bobY + shakeY, 0.24);
-      const localLook = new THREE.Vector3(s.steerAngle * 1.15, 1.10, -16);
+      const localLook = new THREE.Vector3(s.steerAngle * 0.45, 1.11, -16);
       this.camera.position.copy(localCam.applyMatrix4(c.group.matrixWorld));
       this.camera.lookAt(localLook.applyMatrix4(c.group.matrixWorld));
-      this.camera.rotation.z += -s.steerAngle * 0.032 * Math.min(1, kmh / 150);
+      this.camera.rotation.z += -s.steerAngle * 0.012 * Math.min(1, kmh / 160);
     } else if (s.cameraMode === 1) {
       // Hood View
       const localCam = new THREE.Vector3(shakeX, 1.16 + bobY + shakeY, -0.75);

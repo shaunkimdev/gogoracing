@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createCarbonTexture } from './textures.js?v=2.4';
-import { createDetailedCarMesh } from './cars.js?v=2.4';
+import { createCarbonTexture } from './textures.js?v=2.5';
+import { createDetailedCarMesh } from './cars.js?v=2.5';
 
 function createCurvedDashMesh(alcantaraMat) {
   const shape = new THREE.Shape();
