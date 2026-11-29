@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { createSkyTexture } from './textures.js?v=2.3';
-import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.3';
-import { buildPlayerCockpit } from './cockpit.js?v=2.3';
-import { createAICars, ParticleSystem } from './cars.js?v=2.3';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.3';
+import { createSkyTexture } from './textures.js?v=2.4';
+import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=2.4';
+import { buildPlayerCockpit } from './cockpit.js?v=2.4';
+import { createAICars, ParticleSystem } from './cars.js?v=2.4';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=2.4';
 
 export function formatTime(sec) {
   if (!isFinite(sec) || sec < 0) return '00:00.0';

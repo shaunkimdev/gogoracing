@@ -11,6 +11,11 @@ function wrapAngleDeg(deg) {
 }
 
 function getScreenOrientationAngle() {
+  const cv = document.getElementById('controller-view');
+  if (cv && cv.classList.contains('auto-landscape') && window.innerHeight > window.innerWidth) {
+    // Forced CSS rotate(90deg) landscape matches landscape-primary (90°)
+    return 90;
+  }
   if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
     return window.screen.orientation.angle;
   }
@@ -75,8 +80,8 @@ export function computeGyroAxes(betaDeg, gammaDeg, screenAngle) {
   const uprightBlend = Math.max(0, Math.min(1, (0.97 - Math.abs(uOut)) / 0.08));
   const steerDeg = uprightSteer * uprightBlend + flatSteer * (1 - uprightBlend);
 
-  // Axis 2: Orthogonal forward/backward pitch angle in degrees (-90° flat back .. 0° vertical .. +90° face down)
-  const pitchDeg = Math.asin(Math.max(-1, Math.min(1, -uOut))) * (180 / Math.PI);
+  // Axis 2: Orthogonal forward/backward pitch angle in degrees (inverted default per user calibration)
+  const pitchDeg = Math.asin(Math.max(-1, Math.min(1, uOut))) * (180 / Math.PI);
 
   return { steerDeg, pitchDeg };
 }
@@ -271,8 +276,30 @@ export class GyroController {
     document.addEventListener('visibilitychange', () => {
       if (this.active && document.visibilityState === 'visible') {
         this._requestWakeLock();
+        this._tryLockLandscape();
       }
     });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (this.active && document.fullscreenElement) {
+        this._tryLockLandscape();
+      }
+    });
+
+    // Automatically trigger native fullscreen + landscape lock on first touch inside controller screen
+    const cvEl = document.getElementById('controller-view');
+    if (cvEl) {
+      let triedAutoLock = false;
+      cvEl.addEventListener(
+        'pointerdown',
+        () => {
+          if (!this.active || triedAutoLock) return;
+          triedAutoLock = true;
+          this.ensureLandscapeMode();
+        },
+        { passive: true }
+      );
+    }
 
     // 50Hz smooth simultaneous steering + analog gas/brake transmission
     this._txTimer = setInterval(() => {
@@ -338,8 +365,11 @@ export class GyroController {
 
   activate(roomCode) {
     this.active = true;
+    const cv = document.getElementById('controller-view');
+    if (cv) cv.classList.add('auto-landscape');
     this.connectToRoom(roomCode);
     this._requestWakeLock();
+    this._tryLockLandscape();
   }
 
   deactivate() {
@@ -349,6 +379,13 @@ export class GyroController {
     this.nitro = false;
     this.smoothedTiltAccel = 0;
     this.smoothedTiltBrake = 0;
+    const cv = document.getElementById('controller-view');
+    if (cv) cv.classList.remove('auto-landscape');
+    try {
+      if (screen.orientation && screen.orientation.unlock) {
+        screen.orientation.unlock();
+      }
+    } catch {}
     this.network.disconnectController();
     this._releaseWakeLock();
   }
@@ -383,8 +420,6 @@ export class GyroController {
     const btn = document.getElementById('btn-enable-gyro');
     const hint = document.getElementById('ctrl-hint');
 
-    this._requestWakeLock();
-
     const activateSensor = () => {
       this.gyroEnabled = true;
       this.hasFirstGyroSample = false;
@@ -397,10 +432,13 @@ export class GyroController {
       }
       if (hint) hint.textContent = '좌우: 핸들링 · 앞으로 기울임: 가속 · 뒤로 기울임: 감속/정지 시 후진 (동시 인식!)';
       this.vibrate([18, 36, 18]);
+      this._requestWakeLock();
+      this.ensureLandscapeMode();
     };
 
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       try {
+        // Call requestPermission synchronously within click gesture for iOS Safari
         const res = await DeviceOrientationEvent.requestPermission();
         if (res === 'granted') {
           activateSensor();
@@ -417,20 +455,38 @@ export class GyroController {
     }
   }
 
+  async _tryLockLandscape() {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape');
+      }
+    } catch {
+      // Fallback handled automatically by .auto-landscape CSS on portrait mobile screens
+    }
+  }
+
+  async ensureLandscapeMode() {
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => root.requestFullscreen());
+      }
+    } catch {
+      // iOS Safari may not expose requestFullscreen; CSS .auto-landscape handles it automatically
+    }
+    await this._tryLockLandscape();
+  }
+
   async requestImmersiveMode() {
     try {
       const root = document.documentElement;
       if (!document.fullscreenElement && root.requestFullscreen) {
-        await root.requestFullscreen();
+        await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => root.requestFullscreen());
       } else if (document.fullscreenElement && document.exitFullscreen) {
         await document.exitFullscreen();
       }
     } catch {}
-    try {
-      if (screen.orientation && screen.orientation.lock) {
-        await screen.orientation.lock('landscape');
-      }
-    } catch {}
+    await this._tryLockLandscape();
   }
 
   async _requestWakeLock() {
