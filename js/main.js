@@ -2,6 +2,7 @@ import { SoundEngine } from './audio.js';
 import { RaceNetwork, generateRoomCode } from './network.js';
 import { GyroController } from './controller.js';
 import { RacingGame } from './game.js';
+import { CAR_CATALOG, getCarById } from './carCatalog.js';
 
 function getRouteInfo() {
   const hash = window.location.hash || '';
@@ -55,6 +56,83 @@ function bootstrap() {
 
   let game = null;
   let hostInitialized = false;
+  let selectedCarId = CAR_CATALOG[0].id;
+
+  function renderCarShowroomCards() {
+    const list = document.getElementById('car-selector-list');
+    if (!list) return;
+    list.innerHTML = '';
+
+    CAR_CATALOG.forEach(car => {
+      const hex = '#' + car.paintColor.toString(16).padStart(6, '0');
+      const isSel = car.id === selectedCarId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `car-card ${isSel ? 'selected' : ''} w-full text-left rounded-xl p-2.5 flex items-center gap-3 cursor-pointer`;
+      btn.innerHTML = `
+        <span class="w-4 h-10 rounded-full shrink-0 border border-white/25" style="background:${hex}"></span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono-race text-xs font-extrabold text-white truncate">${car.name}</span>
+            <span class="text-[10px] font-semibold text-slate-400 shrink-0">${car.category}</span>
+          </div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">${car.tagline}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        selectedCarId = car.id;
+        if (game) game.selectCar(car.id, true);
+        renderCarShowroomCards();
+        updateSelectedCarSpecs(car);
+      });
+      list.appendChild(btn);
+    });
+
+    updateSelectedCarSpecs(getCarById(selectedCarId));
+  }
+
+  function updateSelectedCarSpecs(car) {
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    const setBar = (id, pct) => {
+      const el = document.getElementById(id);
+      if (el) el.style.width = `${pct}%`;
+    };
+
+    setTxt('showroom-car-name', car.name);
+    setTxt('showroom-car-cat', car.category);
+    setTxt('showroom-car-tagline', car.tagline);
+    setTxt('spec-top-kmh', `${Math.round(car.physics.maxSpeedMs * 3.6)} km/h`);
+
+    setBar('spec-bar-speed', car.ratings.speed);
+    setBar('spec-bar-accel', car.ratings.accel);
+    setBar('spec-bar-handling', car.ratings.handling);
+    setBar('spec-bar-braking', car.ratings.braking);
+    setBar('spec-bar-drift', car.ratings.drift);
+  }
+
+  function openShowroomOverlay() {
+    const modal = document.getElementById('qr-modal');
+    if (modal) modal.classList.remove('hidden');
+    if (game) game.setShowroomMode(true);
+    const inp = document.getElementById('custom-host-url');
+    renderQRCode(inp ? inp.value : '');
+    renderCarShowroomCards();
+  }
+
+  function closeShowroomAndRace() {
+    const modal = document.getElementById('qr-modal');
+    if (modal) modal.classList.add('hidden');
+    if (game) {
+      game.setShowroomMode(false);
+      if (!game.state.started && game.state.countdown <= 0) {
+        sound.init();
+        game.resetRace(true);
+      }
+    }
+  }
 
   function ensureHostInitialized() {
     if (hostInitialized) return;
@@ -65,6 +143,7 @@ function bootstrap() {
       onToast: showToast
     });
     game.init();
+    renderCarShowroomCards();
     renderQRCode();
     network.initHost();
   }
@@ -107,8 +186,8 @@ function bootstrap() {
       try {
         new window.QRCode(container, {
           text: url,
-          width: 174,
-          height: 174,
+          width: 148,
+          height: 148,
           colorDark: '#0f172a',
           colorLight: '#ffffff',
           correctLevel: window.QRCode.CorrectLevel.M
@@ -131,19 +210,18 @@ function bootstrap() {
       if (lbl) lbl.textContent = label || '스마트폰 핸들 연결됨';
       if (pMsg) {
         pMsg.innerHTML =
-          '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-emerald-300 font-bold">스마트폰 핸들이 연결되었습니다!</span>';
+          '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-emerald-300 font-bold">스마트폰 핸들 연결됨!</span>';
       }
     } else {
       if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot';
-      if (lbl) lbl.textContent = label || '스마트폰 핸들 연결 (QR)';
+      if (lbl) lbl.textContent = label || '스마트폰 핸들 (QR)';
       if (pMsg) {
         pMsg.innerHTML =
-          '<span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span><span>스마트폰 QR 스캔 대기 중...</span>';
+          '<span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span><span>QR 스캔 대기 중...</span>';
       }
     }
   }
 
-  // Network Callbacks
   let wasRemoteConnected = false;
   network.onHostStatus = (connected, msg) => {
     setHostConnectionUI(connected, msg);
@@ -153,11 +231,7 @@ function bootstrap() {
     } else if (!wasRemoteConnected) {
       wasRemoteConnected = true;
       showToast('스마트폰 자이로 핸들이 연결되었습니다!');
-      const modal = document.getElementById('qr-modal');
-      if (modal) modal.classList.add('hidden');
-      if (game && !game.state.started && game.state.countdown <= 0) {
-        game.resetRace(true);
-      }
+      closeShowroomAndRace();
     }
   };
 
@@ -165,24 +239,14 @@ function bootstrap() {
     if (!wasRemoteConnected) {
       wasRemoteConnected = true;
       setHostConnectionUI(true, '스마트폰 핸들 연결됨');
-      const modal = document.getElementById('qr-modal');
-      if (modal) modal.classList.add('hidden');
-      if (game && !game.state.started && game.state.countdown <= 0) {
-        game.resetRace(true);
-      }
+      closeShowroomAndRace();
     }
     if (game) game.applyRemoteInput(data);
   };
 
-  network.onCtrlStatus = (ok, msg) => {
-    controller.setConnectionStatus(ok, msg);
-  };
+  network.onCtrlStatus = (ok, msg) => controller.setConnectionStatus(ok, msg);
+  network.onTelemetry = data => controller.updateTelemetry(data);
 
-  network.onTelemetry = data => {
-    controller.updateTelemetry(data);
-  };
-
-  // View Switching
   function openControllerView(roomCode) {
     if (game) game.setPaused(true);
     const hv = document.getElementById('host-view');
@@ -211,7 +275,6 @@ function bootstrap() {
     }
   }
 
-  // Bind UI & Keyboard Events
   function bindEvents() {
     controller.initUI();
 
@@ -229,8 +292,10 @@ function bootstrap() {
       }
       if (k === 'c') game.toggleCamera();
       if (k === 'l') game.cycleTheme();
+      if (k === 'g') openShowroomOverlay();
       if (k === 'r') {
         sound.init();
+        closeShowroomAndRace();
         game.resetRace(true);
       }
     });
@@ -245,7 +310,6 @@ function bootstrap() {
       if (k === 'shift' || e.code === 'Space') game.keyInput.nitro = false;
     });
 
-    // Host on-screen touch fallback controls (small screens)
     const bindHold = (id, key) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -268,41 +332,28 @@ function bootstrap() {
     bindHold('host-gas', 'accel');
     bindHold('host-brake', 'brake');
 
-    // Host HUD Buttons
     const on = (id, fn) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('click', fn);
     };
 
-    on('btn-open-qr', () => {
-      const inp = document.getElementById('custom-host-url');
-      renderQRCode(inp ? inp.value : '');
-      const modal = document.getElementById('qr-modal');
-      if (modal) modal.classList.remove('hidden');
-    });
-
-    on('btn-close-qr', () => {
-      const modal = document.getElementById('qr-modal');
-      if (modal) modal.classList.add('hidden');
-      if (game && !game.state.started && game.state.countdown <= 0) {
-        sound.init();
-        game.resetRace(true);
-      }
-    });
-
+    on('btn-open-qr', openShowroomOverlay);
+    on('btn-open-garage', openShowroomOverlay);
+    on('btn-close-qr', closeShowroomAndRace);
     on('btn-start-race', () => {
       sound.init();
       const modal = document.getElementById('qr-modal');
       if (modal) modal.classList.add('hidden');
-      if (game) game.resetRace(true);
+      if (game) {
+        game.setShowroomMode(false);
+        game.resetRace(true);
+      }
     });
-
     on('btn-update-qr', () => {
       const inp = document.getElementById('custom-host-url');
       renderQRCode(inp ? inp.value : '');
       showToast('QR코드가 갱신되었습니다');
     });
-
     on('btn-copy-link', () => {
       const inp = document.getElementById('custom-host-url');
       const url = getControllerUrl(inp ? inp.value : '');
@@ -315,12 +366,12 @@ function bootstrap() {
         fallbackCopy(url);
       }
     });
-
     on('btn-open-controller-preview', () => openControllerView(ROOM_ID));
     on('btn-switch-controller', () => openControllerView(ROOM_ID));
     on('btn-ctrl-back-host', () => openHostView());
     on('btn-camera', () => game && game.toggleCamera());
     on('btn-theme', () => game && game.cycleTheme());
+    on('btn-quality', () => game && game.toggleQuality());
 
     on('btn-sound', () => {
       sound.init();
@@ -332,6 +383,7 @@ function bootstrap() {
 
     on('btn-restart', () => {
       sound.init();
+      closeShowroomAndRace();
       if (game) game.resetRace(true);
     });
 
@@ -349,7 +401,6 @@ function bootstrap() {
     ensureHostInitialized();
   }
 
-  // Main Animation Loop
   let lastFrame = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);

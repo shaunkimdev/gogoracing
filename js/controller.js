@@ -1,4 +1,4 @@
-// Gimbal-lock-free Smartphone Gyroscope Steering Wheel Controller
+// Gimbal-lock-free Smartphone Gyroscope Steering Wheel Controller (Smooth Racing Tuning)
 
 function wrapAngleDeg(deg) {
   let d = deg;
@@ -14,18 +14,15 @@ function getScreenOrientationAngle() {
   if (typeof window.orientation === 'number') {
     return window.orientation;
   }
-  // Fallback heuristic based on viewport dimensions
   return window.innerWidth > window.innerHeight ? 90 : 0;
 }
 
 /**
  * Computes gimbal-lock-free steering wheel angle in degrees from W3C DeviceOrientationEvent.
- * Projects Earth's UP vector (0, 0, 1) into the device frame via R_y(-gamma) * R_x(-beta):
+ * Projects Earth's UP vector (0, 0, 1) into device frame via R_y(-gamma) * R_x(-beta):
  *   ux = -cos(beta) * sin(gamma)
  *   uy =  sin(beta)
  *   uz =  cos(beta) * cos(gamma)
- * Works identically on iOS Safari & Android Chrome across portrait and both landscape orientations,
- * with ZERO gimbal-lock jumps when held upright like a real car steering wheel!
  */
 export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
   const b = (betaDeg || 0) * (Math.PI / 180);
@@ -35,25 +32,19 @@ export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
   const uy = Math.sin(b);
   const uz = Math.cos(b) * Math.cos(g);
 
-  // Express Earth UP along (screenUp, screenLeft) in current screen orientation
-  // Positive turnComp = clockwise wheel rotation (RIGHT TURN)
   let upComp = 0;
   let turnComp = 0;
 
   if (screenAngle === 90) {
-    // Landscape-primary (top edge on LEFT)
     upComp = -ux;
     turnComp = uy;
   } else if (screenAngle === 270 || screenAngle === -90) {
-    // Landscape-secondary (top edge on RIGHT)
     upComp = ux;
     turnComp = -uy;
   } else if (screenAngle === 180) {
-    // Upside-down portrait
     upComp = -uy;
     turnComp = ux;
   } else {
-    // Portrait (top edge UP)
     upComp = uy;
     turnComp = -ux;
   }
@@ -61,9 +52,9 @@ export function computeSteeringWheelDegrees(betaDeg, gammaDeg, screenAngle) {
   const uprightDeg = Math.atan2(turnComp, upComp) * (180 / Math.PI);
   const flatDeg = Math.asin(Math.max(-1, Math.min(1, turnComp))) * (180 / Math.PI);
 
-  // Smoothly blend by screen uprightness (1 - |uz|):
-  // - Held upright or slanted >= 55° like a steering wheel (|uz| <= 0.57): exact 1:1 wheel angle (atan2)
-  // - Held flat like a tray (|uz| >= 0.82): exact tilt angle (asin)
+  // Smoothly blend by screen uprightness:
+  // - Upright / slanted >= 55° like a real steering wheel (|uz| <= 0.57): exact 1:1 wheel angle
+  // - Flat like a tray (|uz| >= 0.82): exact tilt angle
   const blend = Math.max(0, Math.min(1, (0.82 - Math.abs(uz)) / 0.25));
   return uprightDeg * blend + flatDeg * (1 - blend);
 }
@@ -81,8 +72,11 @@ export class GyroController {
     this.accel = false;
     this.brake = false;
     this.nitro = false;
-    this.sensitivity = 1.25;
-    this.deadzoneDeg = 2.0;
+
+    // Smooth, calm default steering tuning (not twitchy!)
+    this.sensitivity = 0.85;
+    this.deadzoneDeg = 3.8;
+    this.fullLockDeg = 68;
     this.inverted = false;
     this.hapticsEnabled = true;
 
@@ -97,27 +91,21 @@ export class GyroController {
   }
 
   initUI() {
-    // Pedals: Multi-touch safe pointer events (Left: BRAKE, Right: ACCEL, Top-Right: NITRO)
-    this._bindPedal('btn-ctrl-brake', 'brake', 14);
-    this._bindPedal('btn-ctrl-accel', 'accel', 12);
-    this._bindPedal('btn-ctrl-nitro', 'nitro', 18);
+    this._bindPedal('btn-ctrl-brake', 'brake', 12);
+    this._bindPedal('btn-ctrl-accel', 'accel', 10);
+    this._bindPedal('btn-ctrl-nitro', 'nitro', 16);
 
-    // Enable Gyro + Wake Lock + Fullscreen
     const btnGyro = document.getElementById('btn-enable-gyro');
-    if (btnGyro) {
-      btnGyro.addEventListener('click', () => this.enableGyroscope());
-    }
+    if (btnGyro) btnGyro.addEventListener('click', () => this.enableGyroscope());
 
-    // Zero calibration
     const btnCal = document.getElementById('btn-calibrate-gyro');
     if (btnCal) {
       btnCal.addEventListener('click', () => {
         this.calibrateZero();
-        this.vibrate(25);
+        this.vibrate(22);
       });
     }
 
-    // Invert steering toggle
     const btnInv = document.getElementById('btn-invert-gyro');
     if (btnInv) {
       btnInv.addEventListener('click', () => {
@@ -125,43 +113,40 @@ export class GyroController {
         btnInv.classList.toggle('bg-cyan-500/30', this.inverted);
         btnInv.classList.toggle('border-cyan-400', this.inverted);
         btnInv.classList.toggle('text-cyan-200', this.inverted);
-        this.vibrate(15);
+        this.vibrate(14);
       });
     }
 
-    // Fullscreen & Landscape Lock button
     const btnFs = document.getElementById('btn-ctrl-fullscreen');
-    if (btnFs) {
-      btnFs.addEventListener('click', () => this.requestImmersiveMode());
-    }
+    if (btnFs) btnFs.addEventListener('click', () => this.requestImmersiveMode());
 
-    // Sensitivity slider
     const sensSlider = document.getElementById('gyro-sensitivity');
     if (sensSlider) {
+      sensSlider.value = String(this.sensitivity);
+      const valEl = document.getElementById('gyro-sens-val');
+      if (valEl) valEl.textContent = this.sensitivity.toFixed(2) + 'x';
       sensSlider.addEventListener('input', e => {
-        this.sensitivity = parseFloat(e.target.value) || 1.25;
-        const valEl = document.getElementById('gyro-sens-val');
-        if (valEl) valEl.textContent = this.sensitivity.toFixed(1) + 'x';
+        this.sensitivity = parseFloat(e.target.value) || 0.85;
+        if (valEl) valEl.textContent = this.sensitivity.toFixed(2) + 'x';
       });
     }
 
-    // Remote actions to PC (Camera toggle / Restart race)
     const btnRemoteCam = document.getElementById('btn-ctrl-camera');
     if (btnRemoteCam) {
       btnRemoteCam.addEventListener('click', () => {
-        this.vibrate(18);
+        this.vibrate(16);
         this.sendImmediate('camera');
       });
     }
+
     const btnRemoteReset = document.getElementById('btn-ctrl-restart');
     if (btnRemoteReset) {
       btnRemoteReset.addEventListener('click', () => {
-        this.vibrate([20, 30, 20]);
+        this.vibrate([18, 28, 18]);
         this.sendImmediate('restart');
       });
     }
 
-    // Manual Room Code Connect
     const btnConn = document.getElementById('btn-ctrl-connect');
     if (btnConn) {
       btnConn.addEventListener('click', () => {
@@ -170,7 +155,7 @@ export class GyroController {
       });
     }
 
-    // Interactive Drag on Center Steering Wheel (fallback / desktop preview)
+    // Smooth Interactive Drag on Center Steering Wheel (fallback / desktop preview)
     const wheelZone = document.getElementById('ctrl-wheel-zone');
     if (wheelZone) {
       wheelZone.addEventListener('pointerdown', ev => {
@@ -181,8 +166,9 @@ export class GyroController {
       wheelZone.addEventListener('pointermove', ev => {
         if (!this.draggingWheel) return;
         const dx = ev.clientX - this.dragStartX;
-        this.steer = Math.max(-1, Math.min(1, dx / 95));
-        this.smoothedSteer = this.steer;
+        const raw = Math.max(-1, Math.min(1, dx / 145));
+        this.steer = Math.sign(raw) * (0.45 * Math.abs(raw) + 0.55 * raw * raw);
+        this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.35;
         this.updateWheelUI();
       });
       const stopDrag = () => {
@@ -198,14 +184,13 @@ export class GyroController {
       wheelZone.addEventListener('pointercancel', stopDrag);
     }
 
-    // Re-acquire Wake Lock when returning to foreground
     document.addEventListener('visibilitychange', () => {
       if (this.active && document.visibilityState === 'visible') {
         this._requestWakeLock();
       }
     });
 
-    // High-frequency 50Hz control transmission for ultra-responsive steering
+    // 50Hz smooth transmission
     this._txTimer = setInterval(() => {
       if (!this.active) return;
       this.network.sendControlPacket({
@@ -216,7 +201,6 @@ export class GyroController {
       });
     }, 20);
 
-    // RTT Ping every 2 seconds
     this._pingTimer = setInterval(() => {
       if (!this.active) return;
       this.network.sendPing();
@@ -299,7 +283,7 @@ export class GyroController {
     this.smoothedSteer = 0;
     this.updateWheelUI();
     const hint = document.getElementById('ctrl-hint');
-    if (hint) hint.textContent = '영점이 현재 각도로 맞춰졌습니다! 좌우로 핸들을 꺾어보세요.';
+    if (hint) hint.textContent = '영점이 맞춰졌습니다! 부드럽게 좌우로 핸들을 돌려보세요.';
   }
 
   async enableGyroscope() {
@@ -319,8 +303,8 @@ export class GyroController {
         btn.classList.remove('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
         btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
       }
-      if (hint) hint.textContent = '스마트폰을 실제 핸들처럼 좌우로 꺾어 조향하세요!';
-      this.vibrate([20, 40, 20]);
+      if (hint) hint.textContent = '부드러운 정밀 조향이 활성화되었습니다. 천천히 핸들을 꺾어보세요!';
+      this.vibrate([18, 36, 18]);
     };
 
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -332,7 +316,7 @@ export class GyroController {
           hint.textContent = '자이로 권한이 거부되었습니다. 사파리 설정을 확인하거나 중앙 핸들을 드래그하세요.';
         }
       } catch {
-        if (hint) hint.textContent = 'HTTPS(GitHub Pages) 접속 시 iOS 자이로 센서가 활성화됩니다. (드래그 조향 가능)';
+        if (hint) hint.textContent = 'HTTPS 접속 시 iOS 자이로 센서가 활성화됩니다. (드래그 조향 가능)';
       }
     } else if ('DeviceOrientationEvent' in window) {
       activateSensor();
@@ -349,16 +333,12 @@ export class GyroController {
       } else if (document.fullscreenElement && document.exitFullscreen) {
         await document.exitFullscreen();
       }
-    } catch {
-      // iOS Safari may ignore Fullscreen API
-    }
+    } catch {}
     try {
       if (screen.orientation && screen.orientation.lock) {
         await screen.orientation.lock('landscape');
       }
-    } catch {
-      // Orientation lock not supported on all devices
-    }
+    } catch {}
   }
 
   async _requestWakeLock() {
@@ -369,9 +349,7 @@ export class GyroController {
           this.wakeLock = null;
         });
       }
-    } catch {
-      // Ignore if unsupported
-    }
+    } catch {}
   }
 
   async _releaseWakeLock() {
@@ -391,7 +369,6 @@ export class GyroController {
     const angle = computeSteeringWheelDegrees(ev.beta, ev.gamma, screenAngle);
     this.rawAngle = angle;
 
-    // Auto-calibrate center on very first sensor sample
     if (!this.hasFirstGyroSample) {
       this.hasFirstGyroSample = true;
       this.zeroOffset = angle;
@@ -400,26 +377,28 @@ export class GyroController {
     let delta = wrapAngleDeg(angle - this.zeroOffset);
     if (this.inverted) delta = -delta;
 
-    // Smooth deadzone around center for rock-steady straights
+    // Comfortable center deadzone so straights are rock-solid
     if (Math.abs(delta) <= this.deadzoneDeg) {
       delta = 0;
     } else {
       delta = Math.sign(delta) * (Math.abs(delta) - this.deadzoneDeg);
     }
 
-    // Full steering lock at ~46° physical turn (adjusted by user sensitivity)
-    const linear = Math.max(-1, Math.min(1, (delta / 46) * this.sensitivity));
-    // Progressive racing steering curve: fine precision near center, sharp turn-in at high lock
-    const progressive = Math.sign(linear) * (0.68 * Math.abs(linear) + 0.32 * linear * linear);
+    // Wide full-lock range (68°) + gentle default sensitivity (0.85x)
+    const linear = Math.max(-1, Math.min(1, (delta / this.fullLockDeg) * this.sensitivity));
+
+    // Smooth precision S-curve: ultra-gentle micro-corrections near center, full authority on hairpins
+    const absLin = Math.abs(linear);
+    const progressive = Math.sign(linear) * (0.35 * absLin + 0.65 * Math.pow(absLin, 2.15));
 
     this.steer = progressive;
-    // Fast exponential smoothing to suppress hand micro-tremor without lag
-    this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.42;
+    // Silky low-pass filter suppresses hand vibration without sluggishness
+    this.smoothedSteer += (this.steer - this.smoothedSteer) * 0.22;
     this.updateWheelUI();
   }
 
   updateWheelUI() {
-    const deg = Math.round(this.smoothedSteer * 120);
+    const deg = Math.round(this.smoothedSteer * 115);
     const svg = document.getElementById('ctrl-wheel-svg');
     if (svg) svg.style.transform = `rotate(${deg}deg)`;
 
@@ -461,8 +440,15 @@ export class GyroController {
       const bar = document.getElementById('ctrl-nitro-fill');
       if (bar) bar.style.width = `${Math.round(d.nitroCharge * 100)}%`;
     }
+    if (typeof d.throttlePct === 'number') {
+      const bar = document.getElementById('ctrl-accel-fill');
+      if (bar) bar.style.height = `${d.throttlePct}%`;
+    }
+    if (typeof d.brakePct === 'number') {
+      const bar = document.getElementById('ctrl-brake-fill');
+      if (bar) bar.style.height = `${d.brakePct}%`;
+    }
 
-    // Live RPM Shift LEDs on Smartphone Steering Wheel!
     if (typeof d.rpmPct === 'number') {
       const leds = document.querySelectorAll('#ctrl-shift-leds .shift-led');
       leds.forEach((led, i) => {
@@ -474,11 +460,10 @@ export class GyroController {
       });
     }
 
-    // Haptic road/curb/collision feedback sent from PC engine
     if (d.collision) {
-      this.vibrate([45, 25, 55]);
+      this.vibrate([40, 25, 48]);
     } else if (d.rumble) {
-      this.vibrate(14, 160);
+      this.vibrate(12, 180);
     }
   }
 

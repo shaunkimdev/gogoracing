@@ -3,6 +3,7 @@ import { createSkyTexture } from './textures.js';
 import { createTrackData, buildTrackScenery, TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js';
 import { buildPlayerCockpit } from './cockpit.js';
 import { createAICars, ParticleSystem } from './cars.js';
+import { CAR_CATALOG, getCarById } from './carCatalog.js';
 
 export function formatTime(sec) {
   if (!isFinite(sec) || sec < 0) return '00:00.0';
@@ -15,41 +16,41 @@ export function formatTime(sec) {
 const LIGHTING_THEMES = {
   sunset: {
     label: '노을 GP',
-    fogColor: 0x1e293b,
-    fogDensity: 0.0012,
-    hemiSky: 0x93c5fd,
-    hemiGround: 0x1e293b,
-    hemiInt: 0.9,
-    sunColor: 0xffedd5,
-    sunInt: 2.2,
-    sunOffset: new THREE.Vector3(90, 85, -120),
-    exposure: 1.12,
+    fogColor: 0x3b3536,
+    fogDensity: 0.00095,
+    hemiSky: 0x9eb4d6,
+    hemiGround: 0x262422,
+    hemiInt: 0.88,
+    sunColor: 0xffd7ad,
+    sunInt: 2.3,
+    sunOffset: new THREE.Vector3(95, 72, -130),
+    exposure: 1.08,
     isNight: false
   },
   day: {
     label: '주간 GP',
-    fogColor: 0x93c5fd,
-    fogDensity: 0.00085,
-    hemiSky: 0xe0f2fe,
-    hemiGround: 0x334155,
-    hemiInt: 1.1,
-    sunColor: 0xffffff,
-    sunInt: 2.5,
-    sunOffset: new THREE.Vector3(70, 150, -60),
-    exposure: 1.08,
+    fogColor: 0xc8d4df,
+    fogDensity: 0.00072,
+    hemiSky: 0xdbeafe,
+    hemiGround: 0x3e423b,
+    hemiInt: 1.05,
+    sunColor: 0xfff9ee,
+    sunInt: 2.45,
+    sunOffset: new THREE.Vector3(75, 145, -65),
+    exposure: 1.02,
     isNight: false
   },
   night: {
     label: '야간 GP',
-    fogColor: 0x050816,
-    fogDensity: 0.0022,
-    hemiSky: 0x312e81,
-    hemiGround: 0x090d16,
-    hemiInt: 0.55,
-    sunColor: 0x93c5fd,
-    sunInt: 0.5,
-    sunOffset: new THREE.Vector3(-80, 110, 90),
-    exposure: 1.25,
+    fogColor: 0x070a14,
+    fogDensity: 0.0019,
+    hemiSky: 0x2a3458,
+    hemiGround: 0x080b12,
+    hemiInt: 0.52,
+    sunColor: 0x9cb8e8,
+    sunInt: 0.45,
+    sunOffset: new THREE.Vector3(-85, 110, 95),
+    exposure: 1.18,
     isNight: true
   }
 };
@@ -76,8 +77,12 @@ export class RacingGame {
     this.aiCars = [];
     this.particles = null;
 
+    this.selectedCar = CAR_CATALOG[0];
     this.themeKeys = ['sunset', 'day', 'night'];
     this.themeIndex = 0;
+    this.qualityMode = 'high'; // 'high' | 'balanced'
+    this.showroomMode = true;  // Cinematic 3D orbit around selected car while in Start/Garage modal
+    this._showroomAngle = 0.65;
 
     this.remoteInput = {
       connected: false,
@@ -109,7 +114,11 @@ export class RacingGame {
       pos: new THREE.Vector3(),
       heading: 0,
       pitch: 0,
-      speed: 0,       // m/s (max ~85 m/s = 306 km/h, ~95 m/s with nitro)
+      speed: 0,
+      // Smooth progressive analog axes [0..1] & smooth steering [-1..1]
+      throttleAxis: 0,
+      brakeAxis: 0,
+      keySteerAxis: 0,
       steerAngle: 0,
       lateralSlip: 0,
       trackT: 0,
@@ -119,7 +128,7 @@ export class RacingGame {
       offTrack: false,
       onCurb: false,
       wrongWay: false,
-      rpm: 1500,
+      rpm: 1450,
       gear: 1,
       lastGear: 1,
       shiftAnim: 0,
@@ -144,17 +153,17 @@ export class RacingGame {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(
-      70,
+      68,
       wrap.clientWidth / Math.max(1, wrap.clientHeight),
       0.08,
-      1800
+      1900
     );
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.setSize(wrap.clientWidth, wrap.clientHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -165,17 +174,16 @@ export class RacingGame {
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
 
-    // Lights
-    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.9);
+    this.hemiLight = new THREE.HemisphereLight(0x9eb4d6, 0x262422, 0.88);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xffedd5, 2.2);
+    this.sunLight = new THREE.DirectionalLight(0xffd7ad, 2.3);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 1024;
     this.sunLight.shadow.mapSize.height = 1024;
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 380;
-    const d = 75;
+    this.sunLight.shadow.camera.far = 360;
+    const d = 70;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -185,24 +193,72 @@ export class RacingGame {
     this.scene.add(this.sunLight, this.sunTarget);
     this.sunLight.target = this.sunTarget;
 
-    // Sky Dome
     this.skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1350, 32, 24),
+      new THREE.SphereGeometry(1400, 32, 24),
       new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false })
     );
     this.scene.add(this.skyMesh);
 
-    // Build World, Cockpit, AI, Particles
     this.track = createTrackData();
     this.trackAssets = buildTrackScenery(this.scene, this.track);
-    this.cockpit = buildPlayerCockpit(this.scene);
-    this.aiCars = createAICars(this.scene);
-    this.particles = new ParticleSystem(this.scene, 140);
+    this.particles = new ParticleSystem(this.scene, 120);
 
+    this.selectCar(this.selectedCar.id, false);
     this.applyTheme(this.themeKeys[this.themeIndex]);
     this.resetRace(false);
 
     window.addEventListener('resize', () => this.onResize());
+  }
+
+  selectCar(carId, notify = true) {
+    const spec = getCarById(carId);
+    this.selectedCar = spec;
+    this.sound.setCarProfile(spec.audio);
+
+    if (this.cockpit) {
+      this.cockpit.dispose();
+    }
+    this.cockpit = buildPlayerCockpit(this.scene, spec);
+
+    const cfg = LIGHTING_THEMES[this.themeKeys[this.themeIndex]];
+    this.cockpit.setNightMode(cfg.isNight);
+
+    // Rebuild AI rivals using the OTHER 4 distinct cars from catalog!
+    this.aiCars.forEach(ai => this.scene.remove(ai.mesh));
+    this.aiCars = createAICars(this.scene, spec.id);
+
+    const hudCarEl = document.getElementById('hud-car-name');
+    if (hudCarEl) hudCarEl.textContent = spec.name;
+
+    this._updateAICars(0.016);
+    this._updatePlayerMeshAndCamera(0.016);
+
+    if (notify && this.onToast) {
+      this.onToast(`차량 선택: ${spec.name} (${spec.category})`);
+    }
+  }
+
+  setShowroomMode(active) {
+    this.showroomMode = active;
+    if (this.cockpit) {
+      this.cockpit.setCameraVisibility(this.state.cameraMode < 2, active);
+    }
+  }
+
+  toggleQuality() {
+    this.qualityMode = this.qualityMode === 'high' ? 'balanced' : 'high';
+    const isHigh = this.qualityMode === 'high';
+    this.renderer.setPixelRatio(isHigh ? Math.min(window.devicePixelRatio || 1, 1.75) : 1.0);
+    this.renderer.shadowMap.enabled = isHigh;
+    this.sunLight.castShadow = isHigh;
+    if (this.particles) this.particles.setCap(isHigh ? 120 : 48);
+    this.onResize();
+
+    const lbl = document.getElementById('quality-label');
+    if (lbl) lbl.textContent = isHigh ? '화질 높음' : '저사양 모드';
+    if (this.onToast) {
+      this.onToast(isHigh ? '그래픽: 고품질 모드 (그림자 ON)' : '그래픽: 저사양 최적화 모드 (60 FPS 우선)');
+    }
   }
 
   applyTheme(themeKey) {
@@ -220,7 +276,6 @@ export class RacingGame {
     this.skyMesh.material.map = skyTex;
     this.skyMesh.material.needsUpdate = true;
 
-    // Generate PBR reflection environment map from sky dome!
     if (this.envRT) this.envRT.dispose();
     this.envRT = this.pmremGenerator.fromEquirectangular(skyTex);
     this.scene.environment = this.envRT.texture;
@@ -228,10 +283,10 @@ export class RacingGame {
     if (this.cockpit) this.cockpit.setNightMode(cfg.isNight);
     if (this.trackAssets) {
       this.trackAssets.floodlightBulbs.forEach(mat => {
-        mat.color.setHex(cfg.isNight ? 0xffffff : 0xcbd5e1);
+        mat.color.setHex(cfg.isNight ? 0xffffff : 0xb8c2d0);
       });
       this.trackAssets.neonStrips.forEach(mat => {
-        mat.opacity = cfg.isNight ? 0.85 : 0.14;
+        mat.opacity = cfg.isNight ? 0.72 : 0.06;
       });
     }
 
@@ -280,6 +335,7 @@ export class RacingGame {
       this.toggleCamera();
     } else if (data.action === 'restart') {
       this.sound.init();
+      this.setShowroomMode(false);
       this.resetRace(true);
     }
   }
@@ -293,7 +349,6 @@ export class RacingGame {
   }
 
   resetRace(startCountdown = true) {
-    // Position player right behind start line facing forward
     const startIdx = TRACK_SAMPLES - 3;
     const startP = this.track.points[startIdx];
     const startT = this.track.tangents[startIdx];
@@ -303,6 +358,9 @@ export class RacingGame {
     s.heading = Math.atan2(-startT.x, -startT.z);
     s.pitch = 0;
     s.speed = 0;
+    s.throttleAxis = 0;
+    s.brakeAxis = 0;
+    s.keySteerAxis = 0;
     s.steerAngle = 0;
     s.lateralSlip = 0;
     s.trackT = startIdx / TRACK_SAMPLES;
@@ -311,7 +369,7 @@ export class RacingGame {
     s.lap = 1;
     s.totalProgress = 0;
     s.finished = false;
-    s.rpm = 1600;
+    s.rpm = 1450;
     s.gear = 1;
     s.lastGear = 1;
     s.nitroCharge = 1.0;
@@ -340,6 +398,7 @@ export class RacingGame {
     this._lastLightsCount = -1;
 
     if (startCountdown) {
+      this.setShowroomMode(false);
       s.started = false;
       s.countdown = 3.5;
     } else {
@@ -368,12 +427,11 @@ export class RacingGame {
       else if (i < redCount) pod.classList.add('red');
     });
 
-    // Also illuminate 3D F1 gantry lights on track!
     if (this.trackAssets && this.trackAssets.gantryLights) {
       this.trackAssets.gantryLights.forEach((mat, i) => {
         if (isGo) mat.color.setHex(0x22c55e);
         else if (i < redCount) mat.color.setHex(0xef4444);
-        else mat.color.setHex(0x1f2937);
+        else mat.color.setHex(0x1f2430);
       });
     }
   }
@@ -382,7 +440,7 @@ export class RacingGame {
     const centerIdx = Math.floor((((hintT % 1) + 1) % 1) * TRACK_SAMPLES);
     let bestIdx = centerIdx;
     let bestDistSq = Infinity;
-    for (let d = -32; d <= 32; d++) {
+    for (let d = -34; d <= 34; d++) {
       const idx = (centerIdx + d + TRACK_SAMPLES) % TRACK_SAMPLES;
       const p = this.track.points[idx];
       const dx = pos.x - p.x;
@@ -410,9 +468,10 @@ export class RacingGame {
 
   _updatePhysics(dt) {
     const s = this.state;
+    const p = this.selectedCar.physics;
     s.collisionEvent = false;
 
-    // F1 5-Red-Light Countdown
+    // F1 5-Light Countdown
     const cdText = document.getElementById('countdown-text');
     if (s.countdown > 0) {
       s.countdown -= dt;
@@ -440,90 +499,130 @@ export class RacingGame {
       }
     }
 
-    // Merge Smartphone Gyro Input + Keyboard Input
+    // 1) Smooth Progressive Keyboard + Smartphone Gyro Input Merging
     const useRemote = this.remoteInput.connected && (Date.now() - this.remoteInput.lastPacketAt < 2500);
-    let targetSteer = 0;
-    if (useRemote) targetSteer = this.remoteInput.steer;
-    if (this.keyInput.left) targetSteer = -1;
-    if (this.keyInput.right) targetSteer = 1;
+
+    // Smooth keyboard steering ramp (zero abrupt snapping!)
+    const keySteerTarget = (this.keyInput.right ? 1 : 0) - (this.keyInput.left ? 1 : 0);
+    if (keySteerTarget !== 0) {
+      s.keySteerAxis += Math.sign(keySteerTarget - s.keySteerAxis) * Math.min(Math.abs(keySteerTarget - s.keySteerAxis), dt * 2.8);
+    } else {
+      s.keySteerAxis += -Math.sign(s.keySteerAxis) * Math.min(Math.abs(s.keySteerAxis), dt * 4.6);
+    }
+
+    let targetSteer = useRemote ? this.remoteInput.steer : 0;
+    if (this.keyInput.left || this.keyInput.right || Math.abs(s.keySteerAxis) > 0.01) {
+      targetSteer = Math.abs(s.keySteerAxis) > Math.abs(targetSteer) ? s.keySteerAxis : targetSteer;
+    }
 
     const gasPressed = (useRemote && this.remoteInput.accel) || this.keyInput.accel;
     const brakePressed = (useRemote && this.remoteInput.brake) || this.keyInput.brake;
     const nitroWant = (useRemote && this.remoteInput.nitro) || this.keyInput.nitro;
 
-    // Smooth steering (faster tracking for gyro wheel)
-    const steerSmooth = useRemote ? 18 : 9.0;
-    s.steerAngle += (targetSteer - s.steerAngle) * Math.min(1, dt * steerSmooth);
+    // 2) Smooth Analog Throttle & Brake Pedal Ramping (NO abrupt jerks!)
+    if (gasPressed) {
+      s.throttleAxis = Math.min(1, s.throttleAxis + dt * p.throttleRampUp);
+    } else {
+      s.throttleAxis = Math.max(0, s.throttleAxis - dt * 3.2);
+    }
 
-    // DRS / Nitro Boost logic
-    if (s.started && !s.finished && nitroWant && gasPressed && s.nitroCharge > 0.04) {
+    if (brakePressed) {
+      s.brakeAxis = Math.min(1, s.brakeAxis + dt * p.brakeRampUp);
+    } else {
+      s.brakeAxis = Math.max(0, s.brakeAxis - dt * 4.2);
+    }
+
+    // 3) Speed-Adaptive Smooth Steering Filter (calm & planted at high speed!)
+    const absSpdNow = Math.abs(s.speed);
+    const speedRatioNow = Math.min(1, absSpdNow / p.maxSpeedMs);
+    const steerFollowRate = (useRemote ? 6.5 : 5.2) * (1 - 0.35 * speedRatioNow);
+    s.steerAngle += (targetSteer - s.steerAngle) * Math.min(1, dt * steerFollowRate);
+
+    // DRS / Nitro Boost
+    if (s.started && !s.finished && nitroWant && s.throttleAxis > 0.3 && s.nitroCharge > 0.04) {
       s.nitroActive = true;
-      s.nitroCharge = Math.max(0, s.nitroCharge - dt * 0.34);
+      s.nitroCharge = Math.max(0, s.nitroCharge - dt * 0.30);
     } else {
       s.nitroActive = false;
-      // Slowly regenerate boost via braking / slipstream / time
-      const regen = brakePressed ? 0.12 : (s.slipstream ? 0.14 : 0.045);
+      const regen = s.brakeAxis > 0.2 ? 0.11 : (s.slipstream ? 0.14 : 0.045);
       s.nitroCharge = Math.min(1, s.nitroCharge + dt * regen);
     }
 
-    // Driving Physics
+    // 4) Smooth Realistic Acceleration, Braking, Aerodynamic Drag & Coasting Physics
     const prevSpeed = s.speed;
     if (s.started && !s.finished) {
-      const boostAdd = s.nitroActive ? 14 : (s.slipstream ? 4.5 : 0);
-      const maxSpeed = (s.offTrack ? 38 : 83.5) + boostAdd; // ~300 km/h normal, ~350 km/h boost
-      const accelRate = (s.offTrack ? 12.5 : 26.5) + (s.nitroActive ? 14 : 0);
-      const brakeRate = 48;
+      const boostAdd = s.nitroActive ? p.nitroBonusMs : (s.slipstream ? 4.2 : 0);
+      const topSpeed = (s.offTrack ? 38 : p.maxSpeedMs) + boostAdd;
 
-      if (gasPressed) {
-        const speedFactor = 1 - Math.max(0, s.speed / maxSpeed) * 0.52;
-        s.speed += accelRate * speedFactor * dt;
-      } else if (brakePressed) {
-        if (s.speed > 1.5) s.speed -= brakeRate * dt;
-        else s.speed = Math.max(-16, s.speed - 16 * dt);
+      // Progressive torque curve + smooth aerodynamic drag
+      if (s.throttleAxis > 0.01) {
+        const spFrac = Math.max(0, Math.min(1, s.speed / topSpeed));
+        // Smooth realistic power curve (strong low-mid pull, graceful top-end climb)
+        const torqueCurve = 1.0 - 0.62 * Math.pow(spFrac, 1.15);
+        const surfaceMult = s.offTrack ? 0.48 : 1.0;
+        const nitroMult = s.nitroActive ? 1.32 : 1.0;
+        s.speed += p.accelBase * surfaceMult * nitroMult * torqueCurve * s.throttleAxis * dt;
+      }
+
+      // Progressive smooth hydraulic braking / gentle reverse
+      if (s.brakeAxis > 0.01) {
+        if (s.speed > 0.8) {
+          s.speed = Math.max(0, s.speed - p.brakeDecel * s.brakeAxis * dt);
+        } else {
+          s.speed = Math.max(-14, s.speed - 9.5 * s.brakeAxis * dt);
+        }
+      }
+
+      // Natural aerodynamic drag (proportional to v²) + gentle rolling resistance coasting
+      const dragForce = p.aeroDrag * s.speed * Math.abs(s.speed);
+      const rollingRes = (s.offTrack ? 4.8 : 0.85) * Math.sign(s.speed);
+      const engineBrake = (s.throttleAxis < 0.05 && s.brakeAxis < 0.05 && Math.abs(s.speed) > 0.2)
+        ? 1.65 * Math.sign(s.speed)
+        : 0;
+
+      const decelTotal = (dragForce + rollingRes + engineBrake) * dt;
+      if (Math.abs(decelTotal) > Math.abs(s.speed) && s.throttleAxis < 0.05 && s.brakeAxis < 0.05) {
+        s.speed = 0;
       } else {
-        // Aerodynamic drag + engine braking
-        s.speed *= Math.pow(0.84, dt);
-        if (Math.abs(s.speed) < 0.12) s.speed = 0;
+        s.speed -= decelTotal;
       }
 
-      // Off-track gravel slowdown
-      if (s.offTrack && s.speed > 36) {
-        s.speed -= 30 * dt;
+      if (s.offTrack && s.speed > 38) {
+        s.speed -= 14 * dt;
       }
-      s.speed = Math.max(-16, Math.min(maxSpeed, s.speed));
+      s.speed = Math.max(-14, Math.min(topSpeed, s.speed));
 
-      // Speed-sensitive grip & slight realistic drift slip
+      // Smooth Speed-Damped Steering Yaw (no sudden snapping!)
       const absSpd = Math.abs(s.speed);
-      const turnGrip = Math.min(1, absSpd / 9.5) * (1.68 - Math.min(0.74, absSpd / 118));
+      const lowSpeedRamp = Math.min(1, absSpd / 11.0);
+      const highSpeedLerp = Math.min(1, absSpd / p.maxSpeedMs);
+      const yawRate = lowSpeedRamp * (p.lowSpeedYaw * (1 - highSpeedLerp * 0.88) + p.highSpeedYaw * (highSpeedLerp * 0.88));
       const dirSign = s.speed >= 0 ? 1 : -1;
-      s.heading -= s.steerAngle * turnGrip * dt * dirSign;
+      s.heading -= s.steerAngle * yawRate * dt * dirSign;
 
-      // Subtle lateral cornering drift feel
-      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 32) / 55) * 0.18;
-      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 6);
+      // Car-specific smooth drift slip (higher on JDM / Muscle, planted on Prototype)
+      const targetSlip = s.steerAngle * Math.max(0, (absSpd - 28) / 55) * p.driftFactor;
+      s.lateralSlip += (targetSlip - s.lateralSlip) * Math.min(1, dt * 5.2);
 
-      // Move car
       const moveHeading = s.heading + s.lateralSlip;
       s.pos.x += -Math.sin(moveHeading) * s.speed * dt;
       s.pos.z += -Math.cos(moveHeading) * s.speed * dt;
     }
 
-    // Acceleration / braking cockpit pitch impulse
+    // Subtle smooth acceleration/braking weight-transfer pitch
     const accelDelta = (s.speed - prevSpeed) / Math.max(0.001, dt);
-    const targetAccelPitch = Math.max(-0.04, Math.min(0.035, accelDelta * 0.0011));
-    s.accelPitch += (targetAccelPitch - s.accelPitch) * Math.min(1, dt * 8);
+    const targetAccelPitch = Math.max(-0.026, Math.min(0.024, accelDelta * 0.00095));
+    s.accelPitch += (targetAccelPitch - s.accelPitch) * Math.min(1, dt * 6.5);
 
-    // Track Surface Elevation, Curbs, Guardrails & Wrong-Way Detection
+    // Track Surface Elevation, Curbs & Guardrail Collision
     const info = this._findNearestTrackInfo(s.pos, s.trackT);
-    s.pos.y += (info.point.y - s.pos.y) * Math.min(1, dt * 16);
+    s.pos.y += (info.point.y - s.pos.y) * Math.min(1, dt * 14);
 
-    // Track slope pitch along car's heading
     const carForward = new THREE.Vector3(-Math.sin(s.heading), 0, -Math.cos(s.heading));
     const slopeSign = carForward.dot(info.tangent);
     const targetSlopePitch = Math.asin(Math.max(-0.35, Math.min(0.35, info.tangent.y))) * Math.sign(slopeSign || 1);
-    s.pitch += (targetSlopePitch - s.pitch) * Math.min(1, dt * 8);
+    s.pitch += (targetSlopePitch - s.pitch) * Math.min(1, dt * 7);
 
-    // Wrong-way check
     s.wrongWay = s.started && s.speed > 5 && slopeSign < -0.35;
     if (s.wrongWay) {
       this._wrongWayCooldown -= dt;
@@ -533,35 +632,32 @@ export class RacingGame {
       }
     }
 
-    // Curb & Off-track detection
     const absLat = Math.abs(info.lateral);
     s.onCurb = absLat > TRACK_HALF_WIDTH - 0.35 && absLat <= TRACK_HALF_WIDTH + 1.5;
     s.offTrack = absLat > TRACK_HALF_WIDTH + 1.25;
 
-    // Guardrail Collision Clamp + Sparks!
-    const maxLat = TRACK_HALF_WIDTH + 3.6;
+    const maxLat = TRACK_HALF_WIDTH + 3.8;
     if (absLat > maxLat) {
       const sign = Math.sign(info.lateral);
       s.pos.copy(info.point).addScaledVector(info.right, sign * maxLat);
       if (Math.abs(s.speed) > 12) {
-        s.cameraShake = Math.max(s.cameraShake, 0.28);
+        s.cameraShake = Math.max(s.cameraShake, 0.24);
         s.collisionEvent = true;
         this._triggerDamageFlash();
         this.sound.collisionThud(Math.min(1, Math.abs(s.speed) / 70));
-        // Emit metallic sparks
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 4; k++) {
           this.particles.emit({
             pos: s.pos.clone().addScaledVector(info.right, sign * 0.9).add(new THREE.Vector3(0, 0.55, 0)),
-            vel: new THREE.Vector3((Math.random() - 0.5) * 8, 2 + Math.random() * 5, (Math.random() - 0.5) * 8),
+            vel: new THREE.Vector3((Math.random() - 0.5) * 7, 2 + Math.random() * 4, (Math.random() - 0.5) * 7),
             color: 0xfacc15,
-            size: 0.14,
-            life: 0.32,
+            size: 0.13,
+            life: 0.3,
             growRate: -0.2,
             gravity: -14
           });
         }
       }
-      s.speed *= 0.80;
+      s.speed *= 0.84;
     }
 
     // Lap Counting
@@ -587,12 +683,12 @@ export class RacingGame {
     s.trackT = info.t;
     s.totalProgress = (s.lap - 1) + (s.trackT > 0.92 && !s.passedHalfway ? s.trackT - 1 : s.trackT);
 
-    // Gear & RPM Calculation
+    // Gear & Smooth RPM Calculation
     const kmh = Math.abs(s.speed) * 3.6;
-    const gearThresholds = [0, 56, 104, 152, 202, 252, 360];
+    const gThresh = p.gearThresholds;
     let g = 1;
     for (let i = 1; i <= 6; i++) {
-      if (kmh >= gearThresholds[i - 1]) g = i;
+      if (kmh >= gThresh[i - 1]) g = i;
     }
     s.gear = s.speed < -0.5 ? 'R' : g;
     if (s.gear !== s.lastGear) {
@@ -601,46 +697,50 @@ export class RacingGame {
     }
     s.shiftAnim = Math.max(0, s.shiftAnim - dt);
 
-    const gLow = gearThresholds[g - 1];
-    const gHigh = gearThresholds[g];
+    const gLow = gThresh[g - 1];
+    const gHigh = gThresh[g];
     const gFrac = Math.min(1, Math.max(0, (kmh - gLow) / Math.max(1, gHigh - gLow)));
-    s.rpm = 1450 + gFrac * 7100 + (gasPressed ? 350 : 0) + (s.nitroActive ? 450 : 0);
+    const targetRpm = 1400 + gFrac * 7050 + s.throttleAxis * 380 + (s.nitroActive ? 450 : 0);
+    s.rpm += (targetRpm - s.rpm) * Math.min(1, dt * 10);
 
-    // Update AI Cars + Car-to-Car Collisions + Slipstream Check
+    // Update AI Cars & Collisions
     this._updateAICars(dt);
 
-    // Tire Smoke & Gravel Dust Particles
+    // Subtle Tire Smoke & Gravel Dust
     this._smokeAccum += dt;
-    const slipAmount = Math.abs(s.steerAngle) * Math.max(0, (kmh - 85) / 135) + (brakePressed && kmh > 90 ? 0.45 : 0);
-    if (this._smokeAccum > 0.045) {
+    const slipAmount =
+      Math.abs(s.steerAngle) * Math.max(0, (kmh - 90) / 135) * (1.2 - p.grip * 0.35) +
+      (s.brakeAxis > 0.65 && kmh > 105 ? 0.38 : 0);
+
+    if (this._smokeAccum > 0.055) {
       this._smokeAccum = 0;
-      const rearWorld = new THREE.Vector3(0, 0.25, 1.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.heading).add(s.pos);
+      const rearWorld = new THREE.Vector3(0, 0.24, 1.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.heading).add(s.pos);
       if (s.offTrack && kmh > 25) {
         this.particles.emit({
           pos: rearWorld,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 3),
-          color: 0xa8a29e,
-          size: 0.35,
-          life: 0.55,
-          growRate: 2.2,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 2.5, 1.4 + Math.random() * 1.4, (Math.random() - 0.5) * 2.5),
+          color: 0x9c968d,
+          size: 0.32,
+          life: 0.5,
+          growRate: 2.0,
           gravity: -1.5
         });
-      } else if (slipAmount > 0.42) {
+      } else if (slipAmount > 0.44) {
         this.particles.emit({
           pos: rearWorld,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0.9, (Math.random() - 0.5) * 2),
-          color: 0xe2e8f0,
-          size: 0.28,
-          life: 0.48,
-          growRate: 2.5
+          vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 0.85, (Math.random() - 0.5) * 1.8),
+          color: 0xdbe4ef,
+          size: 0.26,
+          life: 0.45,
+          growRate: 2.3
         });
       }
     }
 
-    // Update Web Audio Engine
+    // Update Audio
     this.sound.update({
       rpmRatio: Math.min(1, (s.rpm - 1200) / 7600),
-      throttle: gasPressed,
+      throttleAxis: s.throttleAxis,
       slip: slipAmount,
       kmh,
       onCurb: s.onCurb || s.offTrack,
@@ -648,17 +748,15 @@ export class RacingGame {
       gear: s.gear
     });
 
-    // Decay camera shake & damage flash
-    s.cameraShake = Math.max(0, s.cameraShake - dt * 1.5);
+    s.cameraShake = Math.max(0, s.cameraShake - dt * 1.6);
     if (this._damageFlashTimer > 0) {
       this._damageFlashTimer = Math.max(0, this._damageFlashTimer - dt);
       const df = document.getElementById('damage-flash');
-      if (df) df.style.opacity = String(this._damageFlashTimer * 2.5);
+      if (df) df.style.opacity = String(this._damageFlashTimer * 2.2);
     }
 
-    // Update Visuals & HUD
-    this._updatePlayerMeshAndCamera(dt, gasPressed, brakePressed);
-    this._updateHUD(gasPressed, brakePressed);
+    this._updatePlayerMeshAndCamera(dt);
+    this._updateHUD();
   }
 
   _updateAICars(dt) {
@@ -671,15 +769,14 @@ export class RacingGame {
         const idx = Math.floor(ai.t * TRACK_SAMPLES) % TRACK_SAMPLES;
         const lookAhead = (idx + 12) % TRACK_SAMPLES;
         const dot = this.track.tangents[idx].dot(this.track.tangents[lookAhead]);
-        const cornerFactor = Math.max(0.56, dot);
+        const cornerFactor = Math.max(0.55, dot);
 
-        // Gentle rubber-banding so races stay competitive and exciting
         const gap = s.totalProgress - ai.totalProgress;
-        const rubberBand = Math.max(-6, Math.min(8, gap * 22));
+        const rubberBand = Math.max(-5, Math.min(7, gap * 20));
         const targetSpd = (ai.baseSpeed + rubberBand) * cornerFactor;
 
-        ai.braking = targetSpd < ai.currentSpeed - 3.5;
-        ai.currentSpeed += (targetSpd - ai.currentSpeed) * Math.min(1, dt * 2.6);
+        ai.braking = targetSpd < ai.currentSpeed - 3.0;
+        ai.currentSpeed += (targetSpd - ai.currentSpeed) * Math.min(1, dt * 2.2);
 
         ai.t += (ai.currentSpeed * dt) / this.track.length;
         if (ai.t >= 1) {
@@ -688,10 +785,9 @@ export class RacingGame {
         }
         ai.totalProgress = (ai.lap - 1) + ai.t;
 
-        // Subtle lane weaving
-        ai.laneOffset += (ai.targetLane - ai.laneOffset) * Math.min(1, dt * 1.5);
-        if (Math.random() < dt * 0.18) {
-          ai.targetLane = Math.max(-5.5, Math.min(5.5, ai.baseLane + (Math.random() - 0.5) * 3.8));
+        ai.laneOffset += (ai.targetLane - ai.laneOffset) * Math.min(1, dt * 1.4);
+        if (Math.random() < dt * 0.16) {
+          ai.targetLane = Math.max(-5.5, Math.min(5.5, ai.baseLane + (Math.random() - 0.5) * 3.6));
         }
       }
 
@@ -701,21 +797,18 @@ export class RacingGame {
       ai.mesh.position.copy(p).addScaledVector(right, ai.laneOffset);
       ai.mesh.lookAt(ai.mesh.position.clone().sub(tan));
 
-      // Rotate wheels & illuminate brake lights when slowing for corners!
       if (ai.mesh.userData.wheels) {
         const wRot = (ai.currentSpeed / 0.37) * dt;
         ai.mesh.userData.wheels.forEach(w => { w.rotation.x -= wRot; });
       }
       if (ai.mesh.userData.tailMat) {
-        ai.mesh.userData.tailMat.color.setHex(ai.braking ? 0xff3b3b : 0x881111);
+        ai.mesh.userData.tailMat.color.setHex(ai.braking ? 0xff3b3b : 0x7f1d1d);
       }
 
-      // Check Slipstream Draft & Car-to-Car Collision with Player
       if (s.started && !s.finished) {
         const diff = new THREE.Vector3().subVectors(ai.mesh.position, s.pos);
         const dist = diff.length();
 
-        // Slipstream behind rival within 22m
         if (dist > 4.5 && dist < 24 && s.speed > 45) {
           const forward = new THREE.Vector3(-Math.sin(s.heading), 0, -Math.cos(s.heading));
           if (diff.clone().normalize().dot(forward) > 0.94) {
@@ -723,32 +816,29 @@ export class RacingGame {
           }
         }
 
-        // Physical bump collision (bounding radius ~2.6m)
-        if (dist < 2.85 && dist > 0.01) {
-          const push = diff.normalize().multiplyScalar(-(2.85 - dist) * 0.65);
+        if (dist < 2.8 && dist > 0.01) {
+          const push = diff.normalize().multiplyScalar(-(2.8 - dist) * 0.62);
           s.pos.x += push.x;
           s.pos.z += push.z;
-          s.speed *= 0.88;
-          s.cameraShake = Math.max(s.cameraShake, 0.34);
+          s.speed *= 0.89;
+          s.cameraShake = Math.max(s.cameraShake, 0.30);
           s.collisionEvent = true;
           this._triggerDamageFlash();
-          this.sound.collisionThud(0.8);
+          this.sound.collisionThud(0.75);
 
-          // Sparks between cars
           const mid = s.pos.clone().lerp(ai.mesh.position, 0.5);
           mid.y += 0.6;
-          for (let k = 0; k < 6; k++) {
+          for (let k = 0; k < 5; k++) {
             this.particles.emit({
               pos: mid,
-              vel: new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 5, (Math.random() - 0.5) * 9),
+              vel: new THREE.Vector3((Math.random() - 0.5) * 8, 2 + Math.random() * 4, (Math.random() - 0.5) * 8),
               color: 0xfde047,
-              size: 0.16,
-              life: 0.35,
+              size: 0.14,
+              life: 0.32,
               growRate: -0.2,
               gravity: -15
             });
           }
-          // Nudge AI slightly aside
           ai.targetLane = Math.max(-6, Math.min(6, ai.laneOffset + (idxAi % 2 === 0 ? 2 : -2)));
         }
       }
@@ -756,10 +846,10 @@ export class RacingGame {
   }
 
   _triggerDamageFlash() {
-    this._damageFlashTimer = 0.25;
+    this._damageFlashTimer = 0.22;
   }
 
-  _updatePlayerMeshAndCamera(dt, gasPressed = false, brakePressed = false) {
+  _updatePlayerMeshAndCamera(dt) {
     const s = this.state;
     const c = this.cockpit;
     if (!c) return;
@@ -768,36 +858,35 @@ export class RacingGame {
     c.group.rotation.order = 'YXZ';
     c.group.rotation.y = s.heading;
     c.group.rotation.x = s.pitch + s.accelPitch;
-    c.group.rotation.z = -s.steerAngle * 0.025 * Math.min(1, Math.abs(s.speed) / 40);
+    c.group.rotation.z = -s.steerAngle * 0.022 * Math.min(1, Math.abs(s.speed) / 45);
     c.group.updateMatrixWorld(true);
 
-    // Move shadow-casting directional sun light with player for crisp shadows everywhere!
+    // Move shadow-casting directional sun with player
     const themeCfg = LIGHTING_THEMES[this.themeKeys[this.themeIndex]];
     this.sunLight.position.copy(s.pos).add(themeCfg.sunOffset);
     this.sunTarget.position.copy(s.pos);
     this.sunTarget.updateMatrixWorld();
 
-    // Rotate 3D Cockpit Steering Wheel in real-time sync with Smartphone Gyro!
-    c.steeringWheel.rotation.z = -s.steerAngle * 2.15;
+    // Rotate 3D Cockpit Steering Wheel in real-time sync with smooth steerAngle
+    c.steeringWheel.rotation.z = -s.steerAngle * 2.05;
+    c.paddleR.rotation.y = s.shiftAnim > 0 ? -0.18 : 0;
 
-    // Animate paddle shifters on gear change
-    const paddlePull = s.shiftAnim > 0 ? 0.18 : 0;
-    c.paddleR.rotation.y = -paddlePull;
-
-    // Player wheels spin & brake lights glow
+    // Spin wheels & brake light intensity
     const wSpin = (s.speed / 0.37) * dt;
     c.playerWheels.forEach(w => { w.rotation.x -= wSpin; });
-    c.brakeLightMat.color.setHex(brakePressed ? 0xff2a2a : 0x7f1d1d);
+    if (c.brakeLightMat) {
+      c.brakeLightMat.color.setHex(s.brakeAxis > 0.15 ? 0xff2a2a : 0x7f1d1d);
+    }
 
-    // Nitro / shift backfire exhaust flames!
-    const flameIntensity = s.nitroActive ? 0.92 : (s.shiftAnim > 0.1 ? 0.7 : 0);
-    c.exhaustMat.opacity = flameIntensity;
+    // Exhaust flames
+    const flameInt = s.nitroActive ? 0.9 : (s.shiftAnim > 0.1 ? 0.65 : 0);
+    c.exhaustMat.opacity = flameInt;
     c.exhaustMat.color.setHex(s.nitroActive ? 0x38bdf8 : 0xf97316);
     c.exhaustFlames.forEach(f => {
-      f.scale.set(1, 0.7 + Math.random() * 0.7, 1);
+      f.scale.set(1, 0.7 + Math.random() * 0.6, 1);
     });
 
-    // 3D Steering Wheel integrated Shift LEDs
+    // Integrated wheel Shift LEDs
     const rpmRatio = Math.min(1, Math.max(0, (s.rpm - 3000) / 5400));
     c.shiftLeds.forEach((led, i) => {
       const th = (i + 1) / c.shiftLeds.length;
@@ -808,47 +897,65 @@ export class RacingGame {
       }
     });
 
-    // Dynamic FOV & Speed immersion
-    const kmh = Math.abs(s.speed) * 3.6;
-    const targetFov = 68 + Math.min(17, (kmh / 280) * 17) + (s.nitroActive ? 7 : 0);
-    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6.5);
-    this.camera.updateProjectionMatrix();
+    // Camera Visibility & Positioning
+    const isFirstPerson = s.cameraMode === 0 || s.cameraMode === 1;
+    c.setCameraVisibility(isFirstPerson, this.showroomMode);
 
-    // Vibration (curb rumble, off-track gravel, impact camera shake)
-    const roadRumble = (s.offTrack ? 0.04 : (s.onCurb ? 0.024 : 0.0035)) * Math.min(1, kmh / 70);
-    const bobY = Math.sin(performance.now() * 0.055) * roadRumble;
-    const shakeX = (Math.random() - 0.5) * s.cameraShake * 0.35;
-    const shakeY = (Math.random() - 0.5) * s.cameraShake * 0.35;
-
-    if (s.cameraMode === 0) {
-      // 1ST-PERSON COCKPIT VIEW (Driver's Eye with G-Force Lean & Apex Look!)
-      const leanX = -s.steerAngle * 0.045 * Math.min(1, kmh / 120);
-      const localCam = new THREE.Vector3(leanX + shakeX, 1.245 + bobY + shakeY, 0.23);
-      const localLook = new THREE.Vector3(s.steerAngle * 1.45, 1.11, -16);
+    if (this.showroomMode) {
+      // Cinematic Gran Turismo-style slow 3D Showroom orbit around selected car!
+      this._showroomAngle += dt * 0.32;
+      const rad = 5.4;
+      const localCam = new THREE.Vector3(
+        Math.sin(this._showroomAngle) * rad,
+        1.55 + Math.sin(this._showroomAngle * 0.5) * 0.15,
+        Math.cos(this._showroomAngle) * rad
+      );
+      const localLook = new THREE.Vector3(0, 0.65, 0.1);
+      this.camera.fov += (46 - this.camera.fov) * Math.min(1, dt * 4);
+      this.camera.updateProjectionMatrix();
       this.camera.position.copy(localCam.applyMatrix4(c.group.matrixWorld));
       this.camera.lookAt(localLook.applyMatrix4(c.group.matrixWorld));
-      this.camera.rotation.z += -s.steerAngle * 0.042 * Math.min(1, kmh / 140);
+      return;
+    }
+
+    const kmh = Math.abs(s.speed) * 3.6;
+    const targetFov = 66 + Math.min(16, (kmh / 300) * 16) + (s.nitroActive ? 6.5 : 0);
+    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 5.5);
+    this.camera.updateProjectionMatrix();
+
+    const roadRumble = (s.offTrack ? 0.036 : (s.onCurb ? 0.020 : 0.0028)) * Math.min(1, kmh / 75);
+    const bobY = Math.sin(performance.now() * 0.055) * roadRumble;
+    const shakeX = (Math.random() - 0.5) * s.cameraShake * 0.3;
+    const shakeY = (Math.random() - 0.5) * s.cameraShake * 0.3;
+
+    if (s.cameraMode === 0) {
+      // 1st-Person Driver Seat View (calm, refined G-force lean)
+      const leanX = -s.steerAngle * 0.038 * Math.min(1, kmh / 130);
+      const localCam = new THREE.Vector3(leanX + shakeX, 1.24 + bobY + shakeY, 0.24);
+      const localLook = new THREE.Vector3(s.steerAngle * 1.15, 1.10, -16);
+      this.camera.position.copy(localCam.applyMatrix4(c.group.matrixWorld));
+      this.camera.lookAt(localLook.applyMatrix4(c.group.matrixWorld));
+      this.camera.rotation.z += -s.steerAngle * 0.032 * Math.min(1, kmh / 150);
     } else if (s.cameraMode === 1) {
-      // HOOD VIEW
-      const localCam = new THREE.Vector3(shakeX, 1.18 + bobY + shakeY, -0.78);
-      const localLook = new THREE.Vector3(s.steerAngle * 0.6, 1.0, -22);
+      // Hood View
+      const localCam = new THREE.Vector3(shakeX, 1.16 + bobY + shakeY, -0.75);
+      const localLook = new THREE.Vector3(s.steerAngle * 0.5, 1.0, -22);
       this.camera.position.copy(localCam.applyMatrix4(c.group.matrixWorld));
       this.camera.lookAt(localLook.applyMatrix4(c.group.matrixWorld));
     } else {
-      // 3RD-PERSON CHASE VIEW
-      const localCam = new THREE.Vector3(shakeX, 2.75 + shakeY, 6.45);
-      const localLook = new THREE.Vector3(0, 1.05, -9);
+      // 3rd-Person Chase View
+      const localCam = new THREE.Vector3(shakeX, 2.45 + shakeY, 6.2);
+      const localLook = new THREE.Vector3(0, 0.95, -9);
       this.camera.position.copy(localCam.applyMatrix4(c.group.matrixWorld));
       this.camera.lookAt(localLook.applyMatrix4(c.group.matrixWorld));
     }
 
-    // Update live 3D cockpit instrument cluster canvas
     c.updateDash({
       kmh: Math.round(kmh),
       gear: s.gear,
       rpm: s.rpm,
-      throttle: gasPressed,
-      brake: brakePressed,
+      throttleAxis: s.throttleAxis,
+      brakeAxis: s.brakeAxis,
       nitroCharge: s.nitroCharge,
       nitroActive: s.nitroActive,
       steerAngle: s.steerAngle,
@@ -856,14 +963,13 @@ export class RacingGame {
       maxLaps: s.maxLaps
     });
 
-    // Screen Vignette & Nitro Edge Glow
     const vig = document.getElementById('speed-vignette');
-    if (vig) vig.style.opacity = String(0.24 + Math.min(0.6, kmh / 330));
+    if (vig) vig.style.opacity = String(0.20 + Math.min(0.52, kmh / 340));
     const nf = document.getElementById('nitro-flash');
     if (nf) nf.style.opacity = s.nitroActive ? '1' : '0';
   }
 
-  _updateHUD(gasPressed, brakePressed) {
+  _updateHUD() {
     const s = this.state;
     const kmh = Math.round(Math.abs(s.speed) * 3.6);
 
@@ -876,7 +982,6 @@ export class RacingGame {
     setEl('hud-gear', String(s.gear));
     setEl('hud-lap', String(s.lap));
 
-    // Rank among 5 cars (Player + 4 AI)
     let rank = 1;
     this.aiCars.forEach(ai => {
       if (ai.totalProgress > s.totalProgress) rank++;
@@ -891,7 +996,6 @@ export class RacingGame {
       setEl('hud-best', 'BEST ' + formatTime(s.bestLap));
     }
 
-    // RPM & Shift LEDs
     const rpmPct = Math.min(100, Math.max(8, ((s.rpm - 1200) / 7600) * 100));
     const rpmBar = document.getElementById('hud-rpm-bar');
     if (rpmBar) rpmBar.style.width = rpmPct + '%';
@@ -907,11 +1011,12 @@ export class RacingGame {
       else if (rpmPct >= th) el.classList.add(i < 3 ? 'on-g' : (i < 6 ? 'on-y' : 'on-r'));
     });
 
-    // Live Steering & Pedal bars
+    // Smooth Analog Pedal Pressure Bars (0-100%)
     const gasEl = document.getElementById('hud-gas-bar');
-    if (gasEl) gasEl.style.width = gasPressed ? '100%' : '0%';
+    if (gasEl) gasEl.style.width = Math.round(s.throttleAxis * 100) + '%';
     const brkEl = document.getElementById('hud-brake-bar');
-    if (brkEl) brkEl.style.width = brakePressed ? '100%' : '0%';
+    if (brkEl) brkEl.style.width = Math.round(s.brakeAxis * 100) + '%';
+
     const steerDot = document.getElementById('hud-steer-dot');
     if (steerDot) steerDot.style.left = `calc(${50 + s.steerAngle * 44}% - 6px)`;
     const deg = Math.round(s.steerAngle * 45);
@@ -919,7 +1024,6 @@ export class RacingGame {
 
     this._drawMinimap();
 
-    // Send live telemetry back to smartphone controller (15 Hz)
     const now = performance.now();
     if (now - this._lastTelemetryAt > 66 || s.collisionEvent) {
       this._lastTelemetryAt = now;
@@ -931,6 +1035,8 @@ export class RacingGame {
           lap: s.lap,
           rpmPct: Math.round(rpmPct),
           nitroCharge: Number(s.nitroCharge.toFixed(2)),
+          throttlePct: Math.round(s.throttleAxis * 100),
+          brakePct: Math.round(s.brakeAxis * 100),
           rumble: (s.onCurb || s.offTrack) && kmh > 25,
           collision: s.collisionEvent
         });
@@ -957,9 +1063,8 @@ export class RacingGame {
     const mapX = x => (x - b.minX) * scale + offX;
     const mapY = z => (z - b.minZ) * scale + offY;
 
-    // Circuit track path
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+    ctx.lineWidth = 4.2;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     for (let i = 0; i < TRACK_SAMPLES; i += 4) {
@@ -970,28 +1075,25 @@ export class RacingGame {
     ctx.closePath();
     ctx.stroke();
 
-    // Start/Finish tick
     const sp = this.track.points[0];
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mapX(sp.x) - 4, mapY(sp.z) - 2, 8, 4);
 
-    // AI rival dots
     this.aiCars.forEach(ai => {
       ctx.fillStyle = ai.colorHex;
       ctx.beginPath();
-      ctx.arc(mapX(ai.mesh.position.x), mapY(ai.mesh.position.z), 3.2, 0, Math.PI * 2);
+      ctx.arc(mapX(ai.mesh.position.x), mapY(ai.mesh.position.z), 3.1, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    // Player glowing marker + heading pointer
     const px = mapX(this.state.pos.x);
     const py = mapY(this.state.pos.z);
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = '#ef4444';
     ctx.beginPath();
-    ctx.arc(px, py, 4.8, 0, Math.PI * 2);
+    ctx.arc(px, py, 4.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
 
