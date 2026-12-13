@@ -166,9 +166,9 @@ export class GyroController {
     if (btnPitchToggle) {
       btnPitchToggle.addEventListener('click', () => {
         this.pitchControlEnabled = !this.pitchControlEnabled;
-        btnPitchToggle.classList.toggle('bg-emerald-500/25', this.pitchControlEnabled);
-        btnPitchToggle.classList.toggle('border-emerald-400/60', this.pitchControlEnabled);
-        btnPitchToggle.classList.toggle('text-emerald-200', this.pitchControlEnabled);
+        btnPitchToggle.classList.toggle('bg-teal-500/25', this.pitchControlEnabled);
+        btnPitchToggle.classList.toggle('border-teal-400/60', this.pitchControlEnabled);
+        btnPitchToggle.classList.toggle('text-teal-200', this.pitchControlEnabled);
         const lbl = document.getElementById('pitch-toggle-label');
         if (lbl) lbl.textContent = this.pitchControlEnabled ? '기울임 가감속 ON' : '기울임 가감속 OFF';
         if (!this.pitchControlEnabled) {
@@ -436,8 +436,8 @@ export class GyroController {
       window.addEventListener('deviceorientation', this._onDeviceOrientation, true);
       if (lbl) lbl.textContent = '자이로 핸들 작동 중 ✓';
       if (btn) {
-        btn.classList.remove('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
-        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
+        btn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
+        btn.classList.add('bg-teal-400', 'hover:bg-teal-300', 'text-slate-950');
       }
       if (hint) hint.textContent = '자이로 자동 활성화됨 · 좌우: 부드러운 핸들 · 앞/뒤: 가속·감속·후진';
       this.vibrate([18, 36, 18]);
@@ -659,7 +659,7 @@ export class GyroController {
     }
     if (d.pos !== undefined) {
       const el = document.getElementById('ctrl-pos');
-      if (el) el.textContent = String(d.pos);
+      if (el) el.textContent = d.totalRacers ? `${d.pos}/${d.totalRacers}` : String(d.pos);
     }
     if (d.lap !== undefined) {
       const el = document.getElementById('ctrl-lap');
@@ -714,5 +714,98 @@ export class GyroController {
     try {
       navigator.vibrate(pattern);
     } catch {}
+  }
+}
+
+/**
+ * Direct On-Device Mobile Gyroscope Driver
+ * Allows friends joining a Multiplayer Room directly on a Smartphone/Tablet (without a separate PC)
+ * to steer & accelerate/brake their 3D car by tilting their phone while watching the 3D race!
+ */
+export class DirectMobileGyro {
+  constructor(onInput) {
+    this.onInput = onInput; // ({ steer, accel, brake })
+    this.enabled = false;
+    this.hasZero = false;
+    this.zeroSteer = 0;
+    this.zeroPitch = -30;
+    this.smoothedSteer = 0;
+    this.smoothedAccel = 0;
+    this.smoothedBrake = 0;
+    this._handler = this._onOrient.bind(this);
+  }
+
+  async toggle() {
+    if (this.enabled) {
+      this.disable();
+      return false;
+    }
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') return false;
+      } catch {
+        return false;
+      }
+    }
+    if (!('DeviceOrientationEvent' in window)) return false;
+
+    this.enabled = true;
+    this.hasZero = false;
+    window.addEventListener('deviceorientation', this._handler, true);
+    return true;
+  }
+
+  calibrate() {
+    this.hasZero = false;
+  }
+
+  disable() {
+    this.enabled = false;
+    window.removeEventListener('deviceorientation', this._handler, true);
+  }
+
+  _onOrient(ev) {
+    if (!this.enabled || (ev.beta === null && ev.gamma === null)) return;
+    const angle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+      ? window.screen.orientation.angle
+      : (window.innerWidth > window.innerHeight ? 90 : 0);
+
+    const { steerDeg, pitchDeg } = computeGyroAxes(ev.beta, ev.gamma, angle);
+    if (!this.hasZero) {
+      this.hasZero = true;
+      this.zeroSteer = steerDeg;
+      this.zeroPitch = pitchDeg;
+    }
+
+    let sDelta = wrapAngleDeg(steerDeg - this.zeroSteer);
+    if (Math.abs(sDelta) <= 5.5) sDelta = 0;
+    else sDelta = Math.sign(sDelta) * (Math.abs(sDelta) - 5.5);
+
+    const sLin = Math.max(-1, Math.min(1, (sDelta / 52) * 0.85));
+    const sAbs = Math.abs(sLin);
+    const targetSteer = Math.sign(sLin) * (0.22 * sAbs + 0.78 * Math.pow(sAbs, 2.1));
+    this.smoothedSteer += (targetSteer - this.smoothedSteer) * 0.18;
+
+    const pDelta = pitchDeg - this.zeroPitch;
+    let tAcc = 0;
+    let tBrk = 0;
+    if (pDelta > 5.0) {
+      const n = Math.min(1, (pDelta - 5.0) / 24);
+      tAcc = 0.35 * n + 0.65 * n * n;
+    } else if (pDelta < -5.0) {
+      const n = Math.min(1, (-pDelta - 5.0) / 24);
+      tBrk = 0.35 * n + 0.65 * n * n;
+    }
+    this.smoothedAccel += (tAcc - this.smoothedAccel) * 0.22;
+    this.smoothedBrake += (tBrk - this.smoothedBrake) * 0.22;
+
+    if (this.onInput) {
+      this.onInput({
+        steer: this.smoothedSteer,
+        accel: this.smoothedAccel,
+        brake: this.smoothedBrake
+      });
+    }
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "gogoracing",
-  "version": "2.0.0",
-  "description": "Three.js 1st-Person 3D Racing WebApp with QR-linked Smartphone Gyroscope Steering Wheel Controller",
+  "version": "3.5.0",
+  "description": "Riviera Waterfront 3D Coastal Simcade Racing WebApp with Up-to-8-Player P2P Multiplayer & QR Smartphone Gyro Steering Wheel",
   "type": "module",
   "scripts": {
     "start": "node server.js",
@@ -10,6 +10,7 @@
   "keywords": [
     "threejs",
     "racing-game",
+    "multiplayer",
     "gyroscope",
     "steering-wheel",
     "webrtc",

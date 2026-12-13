@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080a0f" />
+  <meta name="theme-color" content="#070b13" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>GOGO RACING — Three.js 3D 1인칭 자이로 핸들 레이싱</title>
+  <title>GOGO RACING — 8인 멀티플레이 &amp; 스마트폰 자이로 핸들 3D 해안 레이싱</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -15,18 +15,19 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
       }
     }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=2.5" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=3.5" />
 </head>
 <body>
   <!-- =========================================================
-       VIEW 1: PC / WEBAPP 1ST-PERSON THREE.JS RACING SCREEN
+       VIEW 1: RIVIERA WATERFRONT 3D COASTAL RACING & 8P MARINA LOBBY
        ========================================================= -->
   <div id="host-view" class="relative w-full h-full">
     <div id="game-canvas-wrap"></div>
@@ -34,68 +35,96 @@
     <div id="nitro-flash" class="nitro-flash"></div>
     <div id="damage-flash" class="damage-flash"></div>
 
-    <!-- Top Motorsport Broadcast HUD Bar -->
-    <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-      <!-- Left: Position, Lap, Timer, Selected Car & QR Pairing -->
-      <div class="flex items-center gap-2 pointer-events-auto">
-        <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 shadow-xl">
+    <!-- Top Coastal Broadcast HUD Bar -->
+    <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+      <!-- Left: Position, Lap, Lap Time, Active Hero Car, QR Handle & Room Pill -->
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3">
           <div>
-            <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">POS</div>
+            <div class="text-[9px] uppercase tracking-widest text-amber-300/80 font-bold">POS</div>
             <div class="font-mono-race text-xl font-black text-white leading-none">
-              <span id="hud-pos">1</span><span class="text-xs text-slate-400 font-semibold">/5</span>
+              <span id="hud-pos">1</span><span id="hud-total-racers" class="text-xs text-slate-400 font-semibold">/5</span>
             </div>
           </div>
           <div class="w-px h-7 bg-white/15"></div>
           <div>
             <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">LAP</div>
             <div class="font-mono-race text-xl font-black text-white leading-none">
-              <span id="hud-lap">1</span><span class="text-xs text-slate-400 font-semibold">/3</span>
+              <span id="hud-lap">1</span><span id="hud-max-laps" class="text-xs text-slate-400 font-semibold">/3</span>
             </div>
           </div>
           <div class="w-px h-7 bg-white/15 hidden sm:block"></div>
           <div class="hidden sm:block">
-            <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">TIME</div>
+            <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">LAP TIME</div>
             <div id="hud-time" class="font-mono-race text-sm font-bold text-slate-100 leading-none">00:00.0</div>
           </div>
-          <div class="w-px h-7 bg-white/15 hidden lg:block"></div>
-          <div class="hidden lg:block">
-            <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">VEHICLE</div>
-            <div id="hud-car-name" class="font-mono-race text-xs font-bold text-rose-400 leading-none">VALKYRIE GT3</div>
+          <div class="w-px h-7 bg-white/15 hidden xl:block"></div>
+          <div class="hidden xl:block">
+            <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">HERO CAR</div>
+            <div id="hud-car-name" class="font-mono-race text-xs font-bold text-amber-400 leading-none">SOLARIS 765 AERO</div>
           </div>
         </div>
 
-        <button id="btn-open-qr" type="button" class="glass-panel hover:bg-white/10 transition rounded-xl px-3 py-2.5 flex items-center gap-2 shadow-xl cursor-pointer">
+        <button id="btn-open-qr" type="button" class="glass-panel hover:bg-white/10 transition rounded-2xl px-3 py-2.5 flex items-center gap-2 cursor-pointer">
           <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot"></span>
-          <span id="conn-label" class="text-xs font-bold text-slate-100">스마트폰 핸들 (QR)</span>
-          <i data-lucide="qr-code" class="w-4 h-4 text-slate-300"></i>
+          <span id="conn-label" class="text-xs font-bold text-slate-100 hidden md:inline">스마트폰 핸들 (QR)</span>
+          <i data-lucide="qr-code" class="w-4 h-4 text-amber-300"></i>
+        </button>
+
+        <button id="btn-open-mp-hud" type="button" class="glass-panel hover:bg-cyan-500/20 border-cyan-400/35 transition rounded-2xl px-3 py-2.5 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="users" class="w-4 h-4 text-cyan-300"></i>
+          <span id="hud-mp-badge" class="font-mono-race text-xs font-bold text-cyan-200">8인 멀티방</span>
         </button>
       </div>
 
-      <!-- Right: Garage, Quality, Theme, Camera, Sound, Restart -->
+      <!-- Center: Waterfront Time-Attack Checkpoint Broadcast Module -->
+      <div class="glass-checkpoint rounded-2xl px-4 py-1.5 flex items-center gap-3.5 pointer-events-none mx-auto sm:mx-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="timer" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[9px] font-bold uppercase tracking-widest text-cyan-300">CHECKPOINT TIMER</span>
+              <span id="hud-cp-bonus" class="font-mono-race text-[11px] font-black text-emerald-400 opacity-0 transition-opacity duration-150">+8.0s</span>
+            </div>
+            <div id="hud-cp-timer" class="font-mono-race text-2xl sm:text-3xl font-black text-white leading-none">35.0s</div>
+          </div>
+        </div>
+        <div class="w-px h-8 bg-cyan-400/25 hidden sm:block"></div>
+        <div class="hidden sm:block text-right">
+          <div id="hud-cp-progress" class="font-mono-race text-xs font-black text-amber-300">CP 1/8</div>
+          <div id="hud-cp-name" class="text-[10px] font-bold text-slate-300 tracking-wide">MARINA BOULEVARD · --m</div>
+        </div>
+      </div>
+
+      <!-- Right: Marina Showroom, Direct Mobile Gyro, Camera, Theme, Post-FX, Assist, Sound, Restart -->
       <div class="flex items-center gap-1.5 pointer-events-auto">
-        <button id="btn-open-garage" type="button" title="차고 / 차량 선택 (G)" class="glass-panel hover:bg-rose-600/25 border-rose-500/35 transition rounded-xl px-3 py-2 text-xs font-bold text-rose-300 flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="car" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">차고</span>
+        <button id="btn-direct-gyro" type="button" title="스마트폰/태블릿 단독 접속 시 기기를 기울여 직접 조향·가감속합니다" class="glass-panel hover:bg-teal-500/25 border-teal-400/35 transition rounded-xl px-2.5 py-2 text-xs font-bold text-teal-200 flex items-center gap-1.5 cursor-pointer sm:hidden">
+          <i data-lucide="compass" class="w-4 h-4 text-teal-300"></i>
+          <span id="direct-gyro-label">폰 기울임 운전</span>
         </button>
-        <button id="btn-switch-controller" type="button" title="모바일 핸들 화면으로 전환" class="glass-panel hover:bg-emerald-600/25 border-emerald-400/30 transition rounded-xl px-3 py-2 text-xs font-bold text-emerald-300 flex items-center gap-1.5 cursor-pointer">
+        <button id="btn-open-garage" type="button" title="마리나 쇼룸 / 차량·도장·멀티방 (G)" class="glass-panel hover:bg-amber-500/20 border-amber-400/35 transition rounded-xl px-3 py-2 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">쇼룸 · 로비</span>
+        </button>
+        <button id="btn-switch-controller" type="button" title="모바일 핸들 전용 화면으로 전환" class="glass-panel hover:bg-teal-500/20 border-teal-400/30 transition rounded-xl px-2.5 py-2 text-xs font-bold text-teal-300 flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="smartphone" class="w-4 h-4"></i>
-          <span class="hidden xl:inline">핸들 모드</span>
+          <span class="hidden 2xl:inline">핸들 화면</span>
         </button>
-        <button id="btn-assist" type="button" title="코너 어시스트 켜기/끄기" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 cursor-pointer">
+        <button id="btn-camera" type="button" title="카메라 시점 전환 (C)" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-100 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="video" class="w-4 h-4 text-cyan-400"></i>
+          <span id="camera-label" class="hidden lg:inline">스프링암 3인칭</span>
+        </button>
+        <button id="btn-theme" type="button" title="해안 시간대 조명 변경 (L)" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-amber-200 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="sunset" class="w-4 h-4 text-amber-400"></i>
+          <span id="theme-label" class="hidden xl:inline">리비에라 골든아워</span>
+        </button>
+        <button id="btn-quality" type="button" title="포스트 프로세싱 / 그래픽 품질 전환" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="aperture" class="w-3.5 h-3.5 text-cyan-300"></i>
+          <span id="quality-label" class="hidden xl:inline">울트라 Post-FX</span>
+        </button>
+        <button id="btn-assist" type="button" title="코너 어시스트 켜기/끄기" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-cyan-200 flex items-center gap-1.5 cursor-pointer hidden md:flex">
           <i data-lucide="navigation" class="w-3.5 h-3.5 text-cyan-400"></i>
-          <span id="assist-label" class="hidden xl:inline">코너 어시스트 ON</span>
-        </button>
-        <button id="btn-quality" type="button" title="그래픽 사양 전환" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-300"></i>
-          <span id="quality-label" class="hidden md:inline">화질 높음</span>
-        </button>
-        <button id="btn-theme" type="button" title="트랙 시간대 변경 (L)" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-amber-200 flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="sun-moon" class="w-4 h-4 text-amber-400"></i>
-          <span id="theme-label" class="hidden md:inline">노을 GP</span>
-        </button>
-        <button id="btn-camera" type="button" title="시점 전환 (C)" class="glass-panel hover:bg-white/10 transition rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="eye" class="w-4 h-4 text-sky-400"></i>
-          <span id="camera-label" class="hidden sm:inline">1인칭 운전석</span>
+          <span id="assist-label" class="hidden 2xl:inline">코너 어시스트 ON</span>
         </button>
         <button id="btn-sound" type="button" title="사운드 켜기/끄기" class="glass-panel hover:bg-white/10 transition rounded-xl p-2 text-slate-200 cursor-pointer">
           <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-slate-200"></i>
@@ -106,9 +135,18 @@
       </div>
     </div>
 
+    <!-- Live 8-Player Multiplayer Standings Overlay (Top-Left below HUD bar during MP Race) -->
+    <div id="mp-leaderboard" class="hidden fixed top-20 left-3 z-20 w-52 glass-panel rounded-2xl p-2.5 pointer-events-none">
+      <div class="flex items-center justify-between px-1 mb-1.5">
+        <span class="font-mono-race text-[9px] font-bold tracking-widest uppercase text-cyan-300">LIVE STANDINGS</span>
+        <span class="text-[9px] font-bold text-amber-300">MAX 8P</span>
+      </div>
+      <div id="mp-leaderboard-list" class="space-y-1"></div>
+    </div>
+
     <!-- F1 5-Red-Light Countdown Bar & GO Banner -->
-    <div id="start-lights-overlay" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-25 pointer-events-none">
-      <div id="start-lights-bar" class="glass-panel-strong rounded-2xl px-5 py-3 flex items-center gap-3 shadow-2xl">
+    <div id="start-lights-overlay" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-25 pointer-events-none">
+      <div id="start-lights-bar" class="glass-panel-strong rounded-2xl px-5 py-3 flex items-center gap-3">
         <span class="start-light-pod"></span>
         <span class="start-light-pod"></span>
         <span class="start-light-pod"></span>
@@ -118,28 +156,28 @@
     </div>
 
     <div id="race-banner" class="fixed inset-0 z-15 pointer-events-none flex items-center justify-center">
-      <div id="countdown-text" class="font-mono-race text-7xl sm:text-8xl font-black tracking-widest text-emerald-400 drop-shadow-[0_0_28px_rgba(34,197,94,0.85)] opacity-0 transition-all duration-200"></div>
+      <div id="countdown-text" class="font-mono-race text-7xl sm:text-8xl font-black tracking-widest text-amber-300 drop-shadow-[0_0_32px_rgba(245,158,11,0.9)] opacity-0 transition-all duration-200"></div>
     </div>
 
     <!-- Toast notification -->
-    <div id="hud-toast" class="fixed top-36 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200">
-      <div id="hud-toast-text" class="glass-panel px-4 py-1.5 rounded-full text-xs font-bold text-slate-100 border-white/20 shadow-lg"></div>
+    <div id="hud-toast" class="fixed top-36 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="hud-toast-text" class="glass-panel px-4 py-1.5 rounded-full text-xs font-bold text-amber-100 border-amber-400/35"></div>
     </div>
 
-    <!-- Bottom Left: Track Minimap -->
+    <!-- Bottom Left: Waterfront Radar Minimap -->
     <div class="fixed bottom-4 left-4 z-20 pointer-events-none hidden sm:block">
-      <div class="glass-panel rounded-xl p-2.5 shadow-xl">
+      <div class="glass-panel rounded-2xl p-2.5">
         <div class="flex items-center justify-between mb-1 px-1">
-          <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">GOGO CIRCUIT</span>
-          <span id="hud-best" class="font-mono-race text-[10px] text-emerald-400">BEST --:--.-</span>
+          <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300">RIVIERA COAST</span>
+          <span id="hud-best" class="font-mono-race text-[10px] text-amber-300">BEST --:--.-</span>
         </div>
-        <canvas id="minimap-canvas" width="156" height="122" class="block rounded-lg bg-black/45"></canvas>
+        <canvas id="minimap-canvas" width="162" height="126" class="block rounded-xl bg-slate-950/70 border border-white/10"></canvas>
       </div>
     </div>
 
     <!-- Bottom Center: Live Analog Brake / Steer / Throttle Telemetry -->
     <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-      <div class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-3 shadow-lg">
+      <div class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-3">
         <span class="text-[10px] font-bold text-rose-400">BRK</span>
         <div class="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
           <div id="hud-brake-bar" class="h-full bg-rose-500 transition-all duration-75" style="width:0%"></div>
@@ -148,28 +186,34 @@
           <span class="text-[10px] text-slate-400 font-semibold">STEER</span>
           <div class="w-24 h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
             <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/30"></div>
-            <div id="hud-steer-dot" class="absolute top-0 bottom-0 w-3 rounded-full bg-white shadow-[0_0_8px_#ffffff]" style="left:calc(50% - 6px)"></div>
+            <div id="hud-steer-dot" class="absolute top-0 bottom-0 w-3 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]" style="left:calc(50% - 6px)"></div>
           </div>
           <span id="hud-steer-deg" class="font-mono-race text-[10px] text-slate-200 w-10 text-right">0°</span>
         </div>
         <div class="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-          <div id="hud-gas-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width:0%"></div>
+          <div id="hud-gas-bar" class="h-full bg-teal-400 transition-all duration-75" style="width:0%"></div>
         </div>
-        <span class="text-[10px] font-bold text-emerald-400">GAS</span>
+        <span class="text-[10px] font-bold text-teal-300">GAS</span>
       </div>
-      <div class="text-[10px] text-slate-300/80 bg-black/55 px-3 py-0.5 rounded-full hidden md:block">
-        W/↑ 부드러운 가속 · S/↓ 브레이크 · A/D 핸들 · Space 니트로 · G 차고 · C 시점 · L 시간대
+      <div class="text-[10px] text-slate-200/80 bg-black/55 border border-white/10 px-3 py-0.5 rounded-full hidden md:block">
+        W/↑ 가속 · S/↓ 에어브레이크/드리프트 · A/D 핸들 · Space DRS · G 마리나 쇼룸/멀티방 · C 시점 · L 시간대
       </div>
     </div>
 
-    <!-- Bottom Right: Modern Motorsport Digital Tachometer -->
+    <!-- Bottom Right: AAA Simcade Speedometer + Active Aero & Drift Telemetry -->
     <div class="fixed bottom-4 right-4 z-20 pointer-events-none">
-      <div class="glass-panel rounded-xl px-4 py-3 shadow-xl min-w-[192px]">
+      <div class="glass-panel rounded-2xl px-4 py-3 min-w-[216px]">
         <div id="shift-leds" class="flex items-center justify-between gap-1 mb-2">
           <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
           <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
           <span class="shift-led"></span><span class="shift-led"></span>
         </div>
+
+        <div class="flex items-center justify-between gap-1.5 mb-1.5">
+          <span id="hud-aero-badge" class="font-mono-race text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-slate-200 border border-white/15">AERO AUTO</span>
+          <span id="hud-drift-badge" class="font-mono-race text-[10px] font-black px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/50 opacity-0 transition-opacity duration-150">DRIFT 0°</span>
+        </div>
+
         <div class="flex items-end justify-between gap-3">
           <div>
             <div id="hud-speed" class="font-mono-race text-4xl font-black text-white leading-none tracking-tight">0</div>
@@ -177,200 +221,373 @@
           </div>
           <div class="text-right">
             <div class="text-[9px] uppercase tracking-widest text-slate-400 font-semibold">GEAR</div>
-            <div id="hud-gear" class="font-mono-race text-2xl font-black text-rose-400 leading-none">1</div>
+            <div id="hud-gear" class="font-mono-race text-2xl font-black text-amber-400 leading-none">1</div>
           </div>
         </div>
         <div class="mt-2.5 w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
-          <div id="hud-rpm-bar" class="h-full rounded-full bg-gradient-to-r from-slate-200 via-amber-400 to-rose-500 transition-all duration-75" style="width:12%"></div>
+          <div id="hud-rpm-bar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-all duration-75" style="width:12%"></div>
         </div>
         <div class="mt-2 flex items-center gap-2">
-          <span class="font-mono-race text-[9px] font-bold text-sky-400">DRS</span>
+          <span class="font-mono-race text-[9px] font-bold text-cyan-300">DRS</span>
           <div class="flex-1 h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
-            <div id="hud-nitro-bar" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-75" style="width:100%"></div>
+            <div id="hud-nitro-bar" class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-amber-300 transition-all duration-75" style="width:100%"></div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- On-screen Touch Fallback for Host on Small Touch Screens -->
+    <!-- On-screen Touch + Direct Mobile Controls on Smartphones/Tablets -->
     <div id="host-touch-controls" class="fixed bottom-24 left-3 right-3 z-20 flex justify-between items-end pointer-events-none sm:hidden">
       <div class="flex gap-2 pointer-events-auto">
         <button id="host-left" type="button" class="glass-panel active:bg-white/25 w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold">◀</button>
         <button id="host-right" type="button" class="glass-panel active:bg-white/25 w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold">▶</button>
       </div>
       <div class="flex gap-2 pointer-events-auto">
+        <button id="host-nitro" type="button" class="glass-panel border-amber-400/50 active:bg-amber-500/40 px-3 h-12 rounded-xl font-mono-race text-xs font-black text-amber-300">DRS</button>
         <button id="host-brake" type="button" class="glass-panel border-rose-500/40 active:bg-rose-500/50 px-3.5 h-12 rounded-xl text-xs font-bold text-rose-300">브레이크</button>
-        <button id="host-gas" type="button" class="glass-panel border-emerald-500/40 active:bg-emerald-500/50 px-4 h-12 rounded-xl text-xs font-bold text-emerald-300">엑셀</button>
+        <button id="host-gas" type="button" class="glass-panel border-teal-500/40 active:bg-teal-500/50 px-4 h-12 rounded-xl text-xs font-bold text-teal-300">엑셀</button>
       </div>
     </div>
 
     <!-- =========================================================
-         3D INTERACTIVE GARAGE SHOWROOM + QR PAIRING OVERLAY
-         (Leaves left/center open so you can watch your 3D car orbit live!)
+         INTERACTIVE 3D MARINA SHOWROOM + 8-PLAYER MULTIPLAYER LOBBY
          ========================================================= -->
-    <div id="qr-modal" class="fixed inset-0 z-40 pointer-events-none flex flex-col lg:flex-row justify-between p-4 sm:p-6 bg-gradient-to-r from-black/55 via-transparent to-black/85">
-      <!-- Left Floating Vehicle Title over Live 3D Orbiting Car -->
-      <div class="flex flex-col justify-between max-w-md pointer-events-none mb-3 lg:mb-0">
+    <div id="qr-modal" class="fixed inset-0 z-40 pointer-events-none flex flex-col lg:flex-row justify-between p-4 sm:p-6 bg-gradient-to-r from-slate-950/60 via-transparent to-slate-950/88">
+      <!-- Left Floating Hero Identity & Simcade Physics Spec Panel -->
+      <div class="flex flex-col justify-between max-w-md pointer-events-none mb-2 lg:mb-0">
         <div>
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 border border-white/15 text-slate-200 text-[10px] font-bold tracking-widest uppercase">
-            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-            GOGO RACING · THREE.JS PBR MOTORSPORT
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/75 border border-amber-400/30 text-amber-200 text-[10px] font-bold tracking-widest uppercase">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            MIAMI × FRENCH RIVIERA · UP TO 8 PLAYERS P2P
           </div>
-          <h1 id="showroom-car-name" class="font-mono-race text-3xl sm:text-4xl font-black text-white tracking-tight mt-2 drop-shadow-lg">VALKYRIE GT3</h1>
+
+          <div class="mt-2.5">
+            <span id="showroom-hero-badge" class="inline-block font-mono-race text-[10px] font-black tracking-widest px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              CAR A · McLAREN STYLE
+            </span>
+          </div>
+
+          <h1 id="showroom-car-name" class="font-mono-race text-2xl sm:text-4xl font-black text-white tracking-tight mt-1.5 drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
+            SOLARIS 765 AERO
+          </h1>
+
           <div class="flex items-center gap-2 mt-1">
-            <span id="showroom-car-cat" class="text-xs font-bold text-rose-400 uppercase tracking-wider">GT3 레이스카</span>
+            <span id="showroom-car-cat" class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Carbon Active-Aero Supercar</span>
             <span class="text-slate-500">·</span>
-            <span id="spec-top-kmh" class="font-mono-race text-xs font-bold text-slate-200">297 km/h</span>
+            <span id="spec-top-kmh" class="font-mono-race text-xs font-bold text-amber-200">311 km/h</span>
           </div>
-          <p id="showroom-car-tagline" class="text-xs sm:text-sm text-slate-200/90 mt-1.5 drop-shadow">정교한 밸런스와 안정적인 고속 코너링의 정석</p>
+
+          <p id="showroom-car-tagline" class="hidden sm:block text-xs sm:text-sm text-slate-200/95 mt-1.5 leading-relaxed drop-shadow">
+            초경량 카본 파이버 바디 · 브레이킹 액티브 에어로 윙 전개 · 면도날 같은 턴인 응답성
+          </p>
+
+          <div id="showroom-trait-summary" class="hidden sm:inline-block mt-2 font-mono-race text-[10px] font-bold text-cyan-200/90 bg-cyan-950/60 border border-cyan-400/25 px-2.5 py-1 rounded-lg">
+            ACTIVE AIRBRAKE WING · HIGH DOWNFORCE · RAZOR TURN-IN
+          </div>
         </div>
 
-        <!-- Live Vehicle Performance Spec Bars -->
-        <div class="hidden lg:block glass-panel rounded-2xl p-4 max-w-xs space-y-2 mt-auto">
-          <div class="flex items-center justify-between text-[10px] font-bold tracking-wider uppercase text-slate-400 mb-1">
-            <span>VEHICLE SPECS</span>
-            <span class="text-emerald-400">MIT 상업용 가능 오리지널</span>
+        <!-- Bottom-Left Live Simcade Physics Spec Bars + 360° Orbit Prompt -->
+        <div class="hidden lg:flex flex-col gap-3 mt-auto">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 border border-white/15 text-[11px] font-semibold text-slate-200 w-fit">
+            <i data-lucide="orbit" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>드래그하여 마리나 피어 &amp; 참가 친구들 차량 360° 회전</span>
           </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-slate-300">최고속도</span>
-            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-speed" class="h-full bg-white rounded-full transition-all duration-300" style="width:84%"></div></div>
-          </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-slate-300">가속력</span>
-            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-accel" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width:85%"></div></div>
-          </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-slate-300">코너링</span>
-            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-handling" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width:88%"></div></div>
-          </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-slate-300">브레이킹</span>
-            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-braking" class="h-full bg-rose-400 rounded-full transition-all duration-300" style="width:88%"></div></div>
-          </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="w-14 text-slate-300">드리프트</span>
-            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-drift" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width:70%"></div></div>
+
+          <div class="glass-panel rounded-2xl p-4 max-w-xs space-y-2">
+            <div class="flex items-center justify-between text-[10px] font-bold tracking-wider uppercase text-slate-300 mb-0.5">
+              <span>SIMCADE PHYSICS PROFILE</span>
+              <span class="text-amber-300">PBR CLEARCOAT</span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-20 text-slate-300">최고속도</span>
+              <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-speed" class="h-full bg-white rounded-full transition-all duration-300" style="width:96%"></div></div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-20 text-slate-300">탈출 트랙션</span>
+              <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-accel" class="h-full bg-teal-400 rounded-full transition-all duration-300" style="width:93%"></div></div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-20 text-slate-300">조향 응답성</span>
+              <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-handling" class="h-full bg-cyan-400 rounded-full transition-all duration-300" style="width:99%"></div></div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-20 text-slate-300">다운포스</span>
+              <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-downforce" class="h-full bg-rose-400 rounded-full transition-all duration-300" style="width:98%"></div></div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-20 text-slate-300">파워 슬라이드</span>
+              <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden"><div id="spec-bar-drift" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width:74%"></div></div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Right Interactive Dock: 5-Car Garage Selector + QR Smartphone Pairing -->
-      <div class="glass-panel-strong rounded-3xl w-full lg:w-[440px] p-4 sm:p-5 shadow-2xl pointer-events-auto flex flex-col gap-3.5 max-h-[92vh] overflow-y-auto self-center lg:self-stretch">
-        <div class="flex items-center justify-between">
-          <div>
-            <div class="text-[10px] font-bold tracking-widest uppercase text-rose-400">GARAGE &amp; QR LINK</div>
-            <h2 class="font-mono-race text-base font-black text-white">차량 선택 · 스마트폰 핸들 연동</h2>
+      <!-- Right Interactive Marina Showroom & 8-Player Multiplayer Studio Dock -->
+      <div class="glass-panel-strong showroom-scroll rounded-3xl w-full lg:w-[464px] p-4 sm:p-5 pointer-events-auto flex flex-col gap-3 max-h-[94vh] overflow-y-auto self-center lg:self-stretch">
+        <!-- Header + Top 2-Tab Navigation: [차량·도장·내 핸들] vs [8인 멀티플레이 방] -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="grid grid-cols-2 gap-1.5 flex-1 bg-slate-950/75 p-1 rounded-2xl border border-white/10">
+            <button id="tab-btn-garage" type="button" class="mode-pill active rounded-xl py-2 px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="car" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>차량 · 내 핸들</span>
+            </button>
+            <button id="tab-btn-multi" type="button" class="mode-pill rounded-xl py-2 px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="users" class="w-3.5 h-3.5 text-cyan-300"></i>
+              <span>멀티플레이</span>
+              <span id="mp-tab-count" class="font-mono-race text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/25 text-cyan-200">8P</span>
+            </button>
           </div>
-          <button id="btn-close-qr" type="button" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer">
+          <button id="btn-close-qr" type="button" title="쇼룸 닫기" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
-        <!-- 5 Diverse Original Commercial-Safe Cars -->
-        <div id="car-selector-list" class="space-y-1.5"></div>
+        <!-- =====================================================
+             TAB PANEL 1: HERO CARS, PAINT STUDIO & PERSONAL GYRO WHEEL
+             ===================================================== -->
+        <div id="tab-panel-garage" class="flex flex-col gap-3">
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              <span>1 · SELECT HERO MACHINE</span>
+              <span class="text-cyan-300">McLAREN vs. PORSCHE</span>
+            </div>
+            <div id="car-selector-list" class="space-y-2"></div>
+          </div>
 
-        <!-- QR Pairing Compact Card -->
-        <div class="bg-black/45 border border-white/10 rounded-2xl p-3 flex items-center gap-3.5">
-          <div id="qr-container" class="w-[164px] h-[164px] shrink-0 flex items-center justify-center"></div>
-          <div class="min-w-0 flex-1 space-y-2">
-            <div class="text-xs font-bold text-white">스마트폰 QR 핸들 연결</div>
-            <p class="text-[11px] text-slate-300 leading-snug">좌우 기울임 = 핸들링, 앞/뒤 기울임 = 부드러운 가속·감속·후진이 동시에 연동됩니다.</p>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] text-slate-400">룸:</span>
-              <span id="qr-room-code" class="font-mono-race text-xs font-bold text-cyan-300 tracking-widest bg-slate-900 px-2 py-0.5 rounded border border-white/15">------</span>
+          <div class="bg-slate-950/55 border border-white/10 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">2 · METALLIC PAINT FINISH</span>
+              <span id="paint-color-name" class="font-mono-race text-[11px] font-bold text-amber-300">Papaya Spark</span>
             </div>
-            <div id="peer-status-msg" class="text-[11px] text-amber-300 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
-              <span>QR 스캔 대기 중...</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="paint-swatch-list" class="flex flex-wrap items-center gap-2"></div>
+              <label title="자유 커스텀 컬러 선택" class="relative w-7 h-7 rounded-full border-2 border-dashed border-white/40 hover:border-amber-300 flex items-center justify-center cursor-pointer overflow-hidden bg-gradient-to-tr from-rose-500 via-amber-400 to-cyan-400 shrink-0">
+                <input id="custom-paint-picker" type="color" value="#f97316" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+              </label>
             </div>
-            <div class="flex items-center gap-2 pt-0.5">
-              <button id="btn-copy-link" type="button" class="text-[10px] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer">
-                <i data-lucide="copy" class="w-3 h-3"></i> 링크 복사
+          </div>
+
+          <div class="bg-slate-950/55 border border-white/10 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">3 · WATERFRONT RACE MODE</span>
+              <button id="btn-toggle-traffic" type="button" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/20 border border-teal-400/50 text-teal-200 cursor-pointer">
+                해안 트래픽 ON
               </button>
-              <button id="btn-open-controller-preview" type="button" class="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer font-bold">
-                <i data-lucide="smartphone" class="w-3 h-3"></i> 핸들 미리보기
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-mode-timeattack" type="button" class="mode-pill active rounded-xl py-2 px-2.5 text-left cursor-pointer">
+                <div class="font-mono-race text-[11px] font-extrabold">TIME ATTACK</div>
+                <div class="text-[10px] text-slate-300/80">체크포인트 타임 연장</div>
               </button>
+              <button id="btn-mode-circuit" type="button" class="mode-pill rounded-xl py-2 px-2.5 text-left cursor-pointer">
+                <div class="font-mono-race text-[11px] font-extrabold">COASTAL GP</div>
+                <div class="text-[10px] text-slate-300/80">3랩 워터프론트 서킷</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Upgraded Persistent Personal Smartphone Gyro Wheel Link (Auto-Reconnect + Native Share!) -->
+          <div class="bg-slate-950/65 border border-amber-400/20 rounded-2xl p-3 flex items-center gap-3">
+            <div id="qr-container" class="w-[122px] h-[122px] shrink-0 flex items-center justify-center"></div>
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-white">내 스마트폰 자이로 핸들</span>
+                <span id="qr-room-code" class="font-mono-race text-[11px] font-bold text-amber-300 tracking-widest bg-slate-900 px-2 py-0.5 rounded border border-amber-400/30">------</span>
+              </div>
+              <p class="text-[10px] text-slate-300 leading-snug">고정 페어링 코드로 한 번 연결해 두면 새로고침·멀티방 입장 후에도 **자동 재연결**됩니다.</p>
+              <div id="peer-status-msg" class="text-[11px] text-amber-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+                <span>QR 스캔 또는 원탭 공유로 연결</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                <button id="btn-share-ctrl" type="button" class="text-[10px] text-amber-300 hover:text-amber-200 font-bold flex items-center gap-1 cursor-pointer">
+                  <i data-lucide="share-2" class="w-3 h-3"></i> 폰으로 전송
+                </button>
+                <button id="btn-copy-link" type="button" class="text-[10px] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer">
+                  <i data-lucide="copy" class="w-3 h-3"></i> 복사
+                </button>
+                <button id="btn-rotate-ctrl-code" type="button" title="새 핸들 코드 발급" class="text-[10px] text-slate-400 hover:text-slate-200 flex items-center gap-0.5 cursor-pointer">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i> 새코드
+                </button>
+                <button id="btn-open-controller-preview" type="button" class="text-[10px] text-teal-300 hover:text-teal-200 flex items-center gap-1 cursor-pointer font-bold">
+                  <i data-lucide="smartphone" class="w-3 h-3"></i> 미리보기
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <details class="bg-black/30 border border-white/10 rounded-xl px-3 py-1.5 text-[11px]">
+            <summary class="text-slate-400 cursor-pointer font-semibold select-none">QR 호스트 주소 설정 (선택)</summary>
+            <div class="flex gap-1.5 mt-2 mb-1">
+              <input id="custom-host-url" type="text" placeholder="https://shaunkimdev.github.io/gogoracing/" class="flex-1 min-w-0 bg-slate-950 border border-white/15 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-amber-400" />
+              <button id="btn-update-qr" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition cursor-pointer shrink-0">QR 갱신</button>
+            </div>
+            <div id="qr-local-warning" class="hidden mt-1 text-[10px] text-amber-200/90">
+              현재 localhost입니다. 스마트폰 연동은 GitHub Pages HTTPS 주소를 사용하세요.
+            </div>
+          </details>
+        </div>
+
+        <!-- =====================================================
+             TAB PANEL 2: UP-TO-8-PLAYER MULTIPLAYER ROOM & FRIEND INVITE
+             ===================================================== -->
+        <div id="tab-panel-multi" class="hidden flex-col gap-3">
+          <!-- Player Nickname Row -->
+          <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-200 shrink-0">내 레이서 닉네임</div>
+            <input id="mp-nickname-input" type="text" maxlength="13" placeholder="닉네임 입력" class="w-44 bg-slate-900 border border-cyan-400/35 rounded-xl px-3 py-1.5 text-xs font-bold text-white text-right focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <!-- IDLE STATE: Create Room or Join Room by Code -->
+          <div id="mp-idle-panel" class="space-y-3">
+            <div class="bg-gradient-to-br from-cyan-950/60 to-slate-950/80 border border-cyan-400/30 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono-race text-xs font-black text-cyan-300">CREATE 8-PLAYER ROOM</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35">최대 8명 동시 주행</span>
+              </div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">
+                방을 만들고 초대 링크나 QR을 친구들에게 보내세요! 각자 **PC+스마트폰 자이로 핸들** 또는 **스마트폰 단독 기울임 운전**으로 최대 8명이 한 해안 서킷에서 실시간 대결합니다.
+              </p>
+              <button id="btn-mp-create" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-teal-300 text-slate-950 font-extrabold text-xs tracking-wide shadow-lg cursor-pointer flex items-center justify-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span>멀티플레이 방 만들기 (방장)</span>
+              </button>
+            </div>
+
+            <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-3.5 space-y-2">
+              <div class="text-xs font-bold text-white">친구 방 코드로 참가하기</div>
+              <div class="flex gap-2">
+                <input id="mp-join-code-input" type="text" maxlength="8" placeholder="방 코드 입력 (예: RV4829)" class="flex-1 bg-slate-900 border border-white/15 rounded-xl px-3 py-2 font-mono-race text-xs uppercase text-white focus:outline-none focus:border-cyan-400" />
+                <button id="btn-mp-join" type="button" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs cursor-pointer shrink-0">
+                  방 참가
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ACTIVE ROOM STATE: Invite Friends QR/Share + 8-Slot Live Player Roster -->
+          <div id="mp-active-panel" class="hidden flex-col gap-2.5">
+            <!-- Room Code Banner & Share Buttons -->
+            <div class="bg-slate-950/75 border border-cyan-400/35 rounded-2xl p-3 flex items-center gap-3">
+              <div id="mp-invite-qr" class="w-[106px] h-[106px] shrink-0 flex items-center justify-center bg-white rounded-xl p-1"></div>
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">ROOM INVITE</span>
+                  <button id="btn-mp-leave" type="button" class="text-[10px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer">방 나가기</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="mp-room-code-text" class="font-mono-race text-lg font-black text-white tracking-widest">RV0000</span>
+                  <span id="mp-player-count-pill" class="font-mono-race text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">1/8명</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <button id="btn-mp-share-invite" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="share-2" class="w-3 h-3"></i> 친구 초대 공유
+                  </button>
+                  <button id="btn-mp-copy-invite" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="copy" class="w-3 h-3"></i> 링크 복사
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Host Room Options -->
+            <div id="mp-host-options" class="flex items-center justify-between bg-slate-950/55 border border-white/10 rounded-xl px-3 py-2 text-[11px]">
+              <span class="text-slate-300 font-semibold">빈 그리드 AI 라이벌 채우기</span>
+              <button id="btn-mp-aifill" type="button" class="font-bold px-2.5 py-0.5 rounded-md bg-white/10 border border-white/15 text-slate-300 cursor-pointer">
+                AI 라이벌 OFF (친구 전용)
+              </button>
+            </div>
+
+            <!-- 8-Slot Live Player Roster -->
+            <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 mb-1.5">
+                <span>STARTING GRID ROSTER (최대 8인)</span>
+                <span class="text-amber-300">차량/도장 실시간 동기화</span>
+              </div>
+              <div id="mp-roster-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
             </div>
           </div>
         </div>
 
-        <!-- URL Override & Local Warning -->
-        <div class="bg-black/35 border border-white/10 rounded-xl p-2.5">
-          <div class="flex gap-1.5">
-            <input id="custom-host-url" type="text" placeholder="https://shaunkimdev.github.io/gogoracing/" class="flex-1 min-w-0 bg-slate-950 border border-white/15 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-rose-400" />
-            <button id="btn-update-qr" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition cursor-pointer shrink-0">QR 갱신</button>
-          </div>
-          <div id="qr-local-warning" class="hidden mt-1.5 text-[10px] text-amber-200/90">
-            현재 localhost입니다. 스마트폰 연동은 GitHub Pages HTTPS 주소를 사용하세요.
-          </div>
-        </div>
-
-        <!-- Primary Launch Button -->
-        <button id="btn-start-race" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-mono-race font-extrabold text-sm tracking-wider shadow-lg shadow-rose-900/40 transition cursor-pointer flex items-center justify-center gap-2 mt-auto">
+        <!-- Primary Launch / Ready Button (Works across Solo, Host & Guest!) -->
+        <button id="btn-start-race" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:via-orange-400 hover:to-rose-400 text-slate-950 font-mono-race font-black text-sm tracking-wider shadow-lg shadow-amber-900/40 transition cursor-pointer flex items-center justify-center gap-2 mt-auto">
           <i data-lucide="flag" class="w-4 h-4"></i>
-          <span>START 1ST-PERSON RACE</span>
+          <span id="btn-start-race-label">LAUNCH WATERFRONT RACE</span>
         </button>
       </div>
     </div>
 
-    <!-- Race Finish Modal -->
-    <div id="finish-modal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
-      <div class="glass-panel-strong border-white/20 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
-        <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center mx-auto mb-3">
+    <!-- Race Finish / 8-Player Podium Standings Modal -->
+    <div id="finish-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+      <div class="glass-panel-strong rounded-3xl max-w-md w-full p-6 text-center max-h-[92vh] overflow-y-auto showroom-scroll">
+        <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mx-auto mb-2.5">
           <i data-lucide="trophy" class="w-7 h-7 text-amber-400"></i>
         </div>
-        <h2 class="font-mono-race text-2xl font-black text-white">CHECKERED FLAG</h2>
-        <p id="finish-rank-text" class="text-amber-300 font-bold text-lg mt-1">1위로 완주했습니다!</p>
-        <div class="grid grid-cols-2 gap-3 my-5">
-          <div class="bg-black/45 rounded-xl p-3 border border-white/10">
-            <div class="text-[11px] text-slate-400">총 주행 시간</div>
-            <div id="finish-total-time" class="font-mono-race text-lg font-bold text-white mt-0.5">00:00.0</div>
+        <h2 id="finish-title" class="font-mono-race text-2xl font-black text-white">RIVIERA CHECKERED FLAG</h2>
+        <p id="finish-rank-text" class="text-amber-300 font-bold text-base mt-1">1위로 워터프론트 타임어택 완주!</p>
+
+        <div class="grid grid-cols-3 gap-2 my-4">
+          <div class="bg-slate-950/65 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] text-slate-400">총 주행 시간</div>
+            <div id="finish-total-time" class="font-mono-race text-sm font-bold text-white mt-0.5">00:00.0</div>
           </div>
-          <div class="bg-black/45 rounded-xl p-3 border border-white/10">
-            <div class="text-[11px] text-slate-400">베스트 랩</div>
-            <div id="finish-best-lap" class="font-mono-race text-lg font-bold text-emerald-400 mt-0.5">00:00.0</div>
+          <div class="bg-slate-950/65 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] text-slate-400">베스트 랩</div>
+            <div id="finish-best-lap" class="font-mono-race text-sm font-bold text-teal-400 mt-0.5">00:00.0</div>
+          </div>
+          <div class="bg-slate-950/65 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] text-slate-400">체크포인트</div>
+            <div id="finish-cp-cleared" class="font-mono-race text-sm font-bold text-cyan-300 mt-0.5">24 GATES</div>
           </div>
         </div>
-        <button id="btn-play-again" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-extrabold text-sm cursor-pointer transition">
-          다시 레이스하기
-        </button>
+
+        <!-- 8-Player Podium Standings List -->
+        <div id="finish-standings-list" class="space-y-1.5 mb-4 text-left"></div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-finish-garage" type="button" class="py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 font-bold text-xs cursor-pointer transition">
+            마리나 로비 / 쇼룸
+          </button>
+          <button id="btn-play-again" type="button" class="py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs cursor-pointer transition">
+            다시 레이스하기
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       VIEW 2: SMARTPHONE GYRO STEERING WHEEL CONTROLLER
+       VIEW 2: SMARTPHONE GYRO STEERING WHEEL CONTROLLER (RIVIERA EDITION)
        ========================================================= -->
   <div id="controller-view" class="hidden fixed inset-0 z-50 carbon-bg flex-col justify-between overflow-hidden">
     <div id="portrait-hint" class="px-3 py-1.5 bg-white/5 border-b border-white/10 items-center justify-center gap-2 text-[11px] font-semibold text-slate-200">
       <i data-lucide="rotate-cw" class="w-3.5 h-3.5 shrink-0"></i>
-      <span>스마트폰을 가로로 돌리면 실제 자동차 핸들처럼 더 편하게 조작할 수 있습니다</span>
+      <span>스마트폰을 가로로 쥐면 실제 레이싱 스티어링 휠처럼 정밀하게 조작됩니다</span>
     </div>
 
-    <!-- Top Controller Telemetry & Remote Action Bar -->
-    <div class="px-3 py-2 bg-black/80 border-b border-white/10 flex items-center justify-between gap-2 z-10">
+    <div class="px-3 py-2 bg-slate-950/85 border-b border-amber-400/20 flex items-center justify-between gap-2 z-10">
       <div class="flex items-center gap-2 min-w-0">
         <span id="ctrl-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
         <span id="ctrl-conn-text" class="text-xs font-bold text-slate-100 truncate">연결 준비 중...</span>
-        <span id="ctrl-room-badge" class="font-mono-race text-[11px] px-2 py-0.5 rounded bg-slate-900 text-slate-200 border border-white/15 shrink-0">------</span>
+        <span id="ctrl-room-badge" class="font-mono-race text-[11px] px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-cyan-400/25 shrink-0">------</span>
         <span id="ctrl-ping" class="font-mono-race text-[10px] text-slate-400 hidden sm:inline">--ms</span>
       </div>
 
       <div class="flex items-center gap-3 font-mono-race text-xs shrink-0">
         <span class="text-white font-black"><span id="ctrl-speed">0</span> <span class="text-[10px] text-slate-400">KM/H</span></span>
-        <span class="text-rose-400 font-black">G<span id="ctrl-gear">1</span></span>
-        <span class="text-amber-400 font-bold hidden sm:inline">P<span id="ctrl-pos">1</span>/5</span>
+        <span class="text-amber-400 font-black">G<span id="ctrl-gear">1</span></span>
+        <span class="text-cyan-300 font-bold hidden sm:inline">P<span id="ctrl-pos">1/5</span></span>
         <span class="text-slate-300 font-bold hidden md:inline">L<span id="ctrl-lap">1</span>/3</span>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btn-ctrl-camera" type="button" title="PC 시점 전환" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">
-          <i data-lucide="eye" class="w-4 h-4"></i>
+        <button id="btn-ctrl-camera" type="button" title="시점 전환" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-300 cursor-pointer">
+          <i data-lucide="video" class="w-4 h-4"></i>
         </button>
-        <button id="btn-ctrl-restart" type="button" title="PC 레이스 재시작" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 cursor-pointer">
+        <button id="btn-ctrl-restart" type="button" title="레이스 재시작" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 cursor-pointer">
           <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
         </button>
-        <button id="btn-ctrl-fullscreen" type="button" title="전체화면 / 가로모드" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300 cursor-pointer">
+        <button id="btn-ctrl-fullscreen" type="button" title="전체화면 / 가로모드" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-teal-300 cursor-pointer">
           <i data-lucide="maximize-2" class="w-4 h-4"></i>
         </button>
         <button id="btn-ctrl-back-host" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 cursor-pointer">
@@ -379,9 +596,7 @@
       </div>
     </div>
 
-    <!-- Main Landscape Cockpit Layout: [LEFT: BRAKE] [CENTER: GYRO WHEEL] [RIGHT: NITRO + ACCEL] -->
     <div class="flex-1 grid grid-cols-12 gap-2 sm:gap-4 p-2.5 sm:p-4 items-stretch min-h-0">
-      <!-- LEFT SCREEN: SMOOTH ANALOG BRAKE PEDAL -->
       <div class="col-span-3 flex flex-col">
         <button id="btn-ctrl-brake" type="button" class="pedal-btn pedal-brake flex-1 rounded-3xl flex flex-col items-center justify-center gap-2 cursor-pointer">
           <div id="ctrl-brake-fill" class="pedal-fill"></div>
@@ -389,29 +604,27 @@
             <i data-lucide="octagon-alert" class="w-8 h-8 text-rose-100"></i>
           </div>
           <span class="relative z-10 font-mono-race text-base sm:text-2xl font-black text-white tracking-wider">BRAKE</span>
-          <span class="relative z-10 text-xs font-semibold text-rose-100/90">부드러운 감속 / 후진</span>
+          <span class="relative z-10 text-xs font-semibold text-rose-100/90">에어브레이크 / 후진</span>
         </button>
       </div>
 
-      <!-- CENTER: PRECISION GYRO STEERING WHEEL -->
-      <div class="col-span-6 flex flex-col items-center justify-between bg-white/[0.03] border border-white/10 rounded-3xl p-2.5 sm:p-3.5 relative overflow-hidden">
+      <div class="col-span-6 flex flex-col items-center justify-between bg-white/[0.03] border border-amber-400/20 rounded-3xl p-2.5 sm:p-3.5 relative overflow-hidden">
         <div id="ctrl-shift-leds" class="flex items-center justify-center gap-1.5 mb-1">
           <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
           <span class="shift-led"></span><span class="shift-led"></span><span class="shift-led"></span>
           <span class="shift-led"></span><span class="shift-led"></span>
         </div>
 
-        <!-- Simultaneous Steering & Forward/Backward Tilt Pitch Telemetry -->
         <div class="w-full max-w-xs flex flex-col gap-1.5">
           <div class="flex flex-col gap-0.5">
             <div class="flex items-center justify-between text-[10px] font-semibold text-slate-300">
               <span>◀ 좌회전</span>
-              <span id="ctrl-angle-text" class="font-mono-race text-xs font-black text-white">0°</span>
+              <span id="ctrl-angle-text" class="font-mono-race text-xs font-black text-amber-300">0°</span>
               <span>우회전 ▶</span>
             </div>
             <div class="w-full h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
               <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/30"></div>
-              <div id="ctrl-steer-indicator" class="absolute top-0 bottom-0 w-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_#ef4444]" style="left:calc(50% - 7px)"></div>
+              <div id="ctrl-steer-indicator" class="absolute top-0 bottom-0 w-3.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]" style="left:calc(50% - 7px)"></div>
             </div>
           </div>
 
@@ -419,7 +632,7 @@
             <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400">
               <span class="text-rose-300">▼ 뒤로(감속/후진)</span>
               <span id="ctrl-pitch-text" class="font-mono-race text-[11px] font-bold text-slate-300">중립 (0°)</span>
-              <span class="text-emerald-300">앞으로(가속) ▲</span>
+              <span class="text-teal-300">앞으로(가속) ▲</span>
             </div>
             <div class="w-full h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
               <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/30"></div>
@@ -430,24 +643,24 @@
 
         <div id="ctrl-wheel-zone" class="relative flex-1 flex items-center justify-center w-full my-0.5 touch-none cursor-grab active:cursor-grabbing min-h-0">
           <svg id="ctrl-wheel-svg" viewBox="0 0 240 240" class="w-36 h-36 sm:w-52 sm:h-52 max-h-full drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
-            <circle cx="120" cy="120" r="98" fill="none" stroke="#11151d" stroke-width="26" />
-            <circle cx="120" cy="120" r="98" fill="none" stroke="#293040" stroke-width="20" stroke-dasharray="8 4" />
-            <path d="M 32 74 A 98 98 0 0 0 32 166" fill="none" stroke="#1b202c" stroke-width="25" stroke-linecap="round" />
-            <path d="M 208 74 A 98 98 0 0 1 208 166" fill="none" stroke="#1b202c" stroke-width="25" stroke-linecap="round" />
-            <path d="M 110 12 L 130 12 L 128 28 L 112 28 Z" fill="#ef4444" />
-            <path d="M 32 114 L 92 114 L 100 134 L 36 134 Z" fill="#10141c" stroke="#3f4756" stroke-width="2" />
-            <path d="M 208 114 L 148 114 L 140 134 L 204 134 Z" fill="#10141c" stroke="#3f4756" stroke-width="2" />
-            <path d="M 106 146 L 134 146 L 129 208 L 111 208 Z" fill="#10141c" stroke="#3f4756" stroke-width="2" />
-            <circle cx="62" cy="124" r="5" fill="#ef4444" />
-            <circle cx="178" cy="124" r="5" fill="#22c55e" />
-            <circle cx="120" cy="122" r="38" fill="#090c12" stroke="#ef4444" stroke-width="2.5" />
-            <text x="120" y="118" text-anchor="middle" fill="#ffffff" font-family="Orbitron, sans-serif" font-size="13" font-weight="900">GOGO</text>
-            <text x="120" y="133" text-anchor="middle" fill="#94a3b8" font-family="Orbitron, sans-serif" font-size="8" font-weight="700">PRECISION GYRO</text>
+            <circle cx="120" cy="120" r="98" fill="none" stroke="#0f1420" stroke-width="26" />
+            <circle cx="120" cy="120" r="98" fill="none" stroke="#263145" stroke-width="20" stroke-dasharray="8 4" />
+            <path d="M 32 74 A 98 98 0 0 0 32 166" fill="none" stroke="#1b2333" stroke-width="25" stroke-linecap="round" />
+            <path d="M 208 74 A 98 98 0 0 1 208 166" fill="none" stroke="#1b2333" stroke-width="25" stroke-linecap="round" />
+            <path d="M 110 12 L 130 12 L 128 28 L 112 28 Z" fill="#f59e0b" />
+            <path d="M 32 114 L 92 114 L 100 134 L 36 134 Z" fill="#0d121c" stroke="#3f4c63" stroke-width="2" />
+            <path d="M 208 114 L 148 114 L 140 134 L 204 134 Z" fill="#0d121c" stroke="#3f4c63" stroke-width="2" />
+            <path d="M 106 146 L 134 146 L 129 208 L 111 208 Z" fill="#0d121c" stroke="#3f4c63" stroke-width="2" />
+            <circle cx="62" cy="124" r="5" fill="#f59e0b" />
+            <circle cx="178" cy="124" r="5" fill="#22d3ee" />
+            <circle cx="120" cy="122" r="38" fill="#080c14" stroke="#f59e0b" stroke-width="2.5" />
+            <text x="120" y="118" text-anchor="middle" fill="#ffffff" font-family="Orbitron, sans-serif" font-size="12" font-weight="900">RIVIERA</text>
+            <text x="120" y="133" text-anchor="middle" fill="#22d3ee" font-family="Orbitron, sans-serif" font-size="7.5" font-weight="700">SIMCADE GYRO</text>
           </svg>
         </div>
 
         <div class="w-full flex flex-wrap items-center justify-center gap-1.5">
-          <button id="btn-enable-gyro" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-lg cursor-pointer">
+          <button id="btn-enable-gyro" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-lg cursor-pointer">
             <i data-lucide="compass" class="w-4 h-4"></i>
             <span id="gyro-btn-label">자이로 핸들 켜기</span>
           </button>
@@ -455,7 +668,7 @@
             <i data-lucide="crosshair" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>영점 맞춤</span>
           </button>
-          <button id="btn-toggle-pitch" type="button" title="앞뒤 기울임 가속/브레이크/후진 켜기/끄기" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 font-bold text-xs flex items-center gap-1 cursor-pointer">
+          <button id="btn-toggle-pitch" type="button" title="앞뒤 기울임 가속/브레이크/후진 켜기/끄기" class="px-2.5 py-1.5 rounded-xl bg-teal-500/25 border border-teal-400/60 text-teal-200 font-bold text-xs flex items-center gap-1 cursor-pointer">
             <i data-lucide="move-vertical" class="w-3.5 h-3.5"></i>
             <span id="pitch-toggle-label">기울임 가감속 ON</span>
           </button>
@@ -467,44 +680,43 @@
 
         <div class="w-full max-w-xs flex items-center gap-2 mt-1">
           <span class="text-[10px] text-slate-400 shrink-0">핸들 감도</span>
-          <input id="gyro-sensitivity" type="range" min="0.4" max="1.5" step="0.05" value="0.80" class="flex-1 accent-rose-500 cursor-pointer" />
+          <input id="gyro-sensitivity" type="range" min="0.4" max="1.5" step="0.05" value="0.80" class="flex-1 accent-amber-500 cursor-pointer" />
           <span id="gyro-sens-val" class="font-mono-race text-[10px] text-slate-200 w-9 text-right">0.80x</span>
         </div>
         <div id="ctrl-hint" class="text-[10px] text-slate-400 mt-0.5 text-center truncate w-full">
-          좌우 기울임: 핸들 · 앞으로 기울임: 가속 · 뒤로 기울임: 감속 / 정지 시 후진
+          좌우 기울임: 핸들 · 앞으로 기울임: 가속 · 뒤로 기울임: 에어브레이크 / 후진
         </div>
       </div>
 
-      <!-- RIGHT SCREEN: DRS NITRO + SMOOTH ANALOG ACCEL PEDAL -->
       <div class="col-span-3 flex flex-col gap-2">
         <button id="btn-ctrl-nitro" type="button" class="pedal-nitro rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-1 cursor-pointer shrink-0">
           <div class="flex items-center gap-1.5">
-            <i data-lucide="flame" class="w-4 h-4 text-sky-200"></i>
-            <span class="font-mono-race text-xs sm:text-sm font-black text-white tracking-wider">DRS NITRO</span>
+            <i data-lucide="flame" class="w-4 h-4 text-amber-200"></i>
+            <span class="font-mono-race text-xs sm:text-sm font-black text-white tracking-wider">DRS AERO</span>
           </div>
           <div class="w-full h-1.5 bg-slate-950/60 rounded-full overflow-hidden">
-            <div id="ctrl-nitro-fill" class="h-full bg-sky-300 transition-all duration-75" style="width:100%"></div>
+            <div id="ctrl-nitro-fill" class="h-full bg-amber-300 transition-all duration-75" style="width:100%"></div>
           </div>
         </button>
 
         <button id="btn-ctrl-accel" type="button" class="pedal-btn pedal-accel flex-1 rounded-3xl flex flex-col items-center justify-center gap-2 cursor-pointer">
           <div id="ctrl-accel-fill" class="pedal-fill"></div>
           <div class="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/35 border border-white/20 flex items-center justify-center">
-            <i data-lucide="zap" class="w-8 h-8 text-emerald-100"></i>
+            <i data-lucide="zap" class="w-8 h-8 text-teal-100"></i>
           </div>
           <span class="relative z-10 font-mono-race text-base sm:text-2xl font-black text-white tracking-wider">ACCEL</span>
-          <span class="relative z-10 text-xs font-semibold text-emerald-100/90">부드러운 가속</span>
+          <span class="relative z-10 text-xs font-semibold text-teal-100/90">부드러운 가속</span>
         </button>
       </div>
     </div>
 
-    <div id="ctrl-room-bar" class="px-3 py-1.5 bg-black/85 border-t border-white/10 flex items-center justify-center gap-2 text-xs">
-      <span class="text-slate-400">룸 코드 직접 연결:</span>
-      <input id="ctrl-room-input" type="text" maxlength="10" placeholder="예: GG4829" class="w-28 bg-slate-900 border border-white/15 rounded-lg px-2.5 py-1 font-mono-race text-xs uppercase text-slate-100 focus:outline-none focus:border-rose-400" />
-      <button id="btn-ctrl-connect" type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">연결</button>
+    <div id="ctrl-room-bar" class="px-3 py-1.5 bg-slate-950/90 border-t border-white/10 flex items-center justify-center gap-2 text-xs">
+      <span class="text-slate-400">내 핸들 코드 직접 연결:</span>
+      <input id="ctrl-room-input" type="text" maxlength="10" placeholder="예: WH4829" class="w-28 bg-slate-900 border border-white/15 rounded-lg px-2.5 py-1 font-mono-race text-xs uppercase text-slate-100 focus:outline-none focus:border-amber-400" />
+      <button id="btn-ctrl-connect" type="button" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer">연결</button>
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=2.5"></script>
+  <script type="module" src="./js/main.js?v=3.5"></script>
 </body>
 </html>

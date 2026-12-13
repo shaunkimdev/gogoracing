@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createCarbonTexture } from './textures.js?v=2.5';
-import { createDetailedCarMesh } from './cars.js?v=2.5';
+import { createCarbonTexture } from './textures.js?v=3.5';
+import { createDetailedCarMesh } from './cars.js?v=3.5';
 
 function createCurvedDashMesh(alcantaraMat) {
   const shape = new THREE.Shape();
@@ -27,11 +27,10 @@ function buildSteeringWheel(carSpec, carbonMat, alcantaraMat, metalMat) {
   wheel.position.set(0, 0.91, -0.17);
   wheel.rotation.x = -0.20;
 
-  const accentHex = carSpec.interiorAccent || 0x38bdf8;
+  const accentHex = carSpec.interiorAccent || 0xf59e0b;
   const accentMat = new THREE.MeshBasicMaterial({ color: accentHex });
-  const gripMat = new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.88, metalness: 0.06 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.88, metalness: 0.06 });
 
-  // Column shaft
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.24, 14), carbonMat);
   shaft.rotation.x = Math.PI / 2;
   shaft.position.set(0, 0, -0.11);
@@ -39,33 +38,27 @@ function buildSteeringWheel(carSpec, carbonMat, alcantaraMat, metalMat) {
 
   const wStyle = carSpec.wheelStyle || 'gt3';
 
-  if (wStyle === 'yoke' || wStyle === 'gt3') {
-    // Butterfly GT3 / F1 Yoke Carbon Steering Wheel
+  if (wStyle === 'gt3' || wStyle === 'yoke') {
+    // McLaren Carbon Butterfly GT Steering Wheel
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.14, 0.022), carbonMat);
     wheel.add(plate);
 
-    // Side ergonomic vertical grips
     [-0.155, 0.155].forEach(x => {
       const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.11, 6, 12), gripMat);
       grip.position.set(x, 0, 0.004);
       grip.rotation.z = x > 0 ? -0.1 : 0.1;
       wheel.add(grip);
 
-      // Accent thumb guards
       const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.04, 0.028), accentMat);
       guard.position.set(x > 0 ? 0.13 : -0.13, 0.045, 0.006);
       wheel.add(guard);
     });
 
-    if (wStyle === 'gt3') {
-      // Closed lower carbon bridge
-      const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.026, 0.022), carbonMat);
-      bottomBar.position.set(0, -0.095, 0);
-      wheel.add(bottomBar);
-    }
+    const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.024, 0.022), carbonMat);
+    bottomBar.position.set(0, -0.095, 0);
+    wheel.add(bottomBar);
 
-    // Rotary encoder dials & race buttons
-    const dialCols = [0xef4444, 0x22c55e, 0x38bdf8, 0xfacc15];
+    const dialCols = [0xf97316, 0x22c55e, 0x38bdf8, 0xfacc15];
     [[-0.09, 0.02], [-0.065, -0.025], [0.09, 0.02], [0.065, -0.025]].forEach((xy, i) => {
       const btn = new THREE.Mesh(
         new THREE.CylinderGeometry(0.009, 0.009, 0.014, 10),
@@ -76,43 +69,44 @@ function buildSteeringWheel(carSpec, carbonMat, alcantaraMat, metalMat) {
       wheel.add(btn);
     });
   } else {
-    // Round / Hypercar D-cut / Classic Muscle 3-Spoke Wheel
-    const rimRadius = wStyle === 'muscle' ? 0.195 : 0.185;
-    const rimTube = wStyle === 'muscle' ? 0.020 : 0.023;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimRadius, rimTube, 14, 40), alcantaraMat);
+    // Porsche GT3 RS Alcantara Round Sport Steering Wheel + Yellow 12-o'clock Marker & Drive Mode Dial
+    const rimRadius = 0.186;
+    const rimTube = 0.022;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimRadius, rimTube, 14, 42), alcantaraMat);
     wheel.add(rim);
 
-    // Side thicker perforated leather grips
     [-1, 1].forEach(side => {
       const gArc = new THREE.Mesh(new THREE.TorusGeometry(rimRadius, rimTube + 0.003, 12, 14, 0.92), gripMat);
       gArc.rotation.z = side > 0 ? -0.46 : Math.PI - 0.46;
       wheel.add(gArc);
     });
 
-    // 12-o'clock motorsport center marker
     const topBand = new THREE.Mesh(
-      new THREE.TorusGeometry(rimRadius, rimTube + 0.004, 10, 8, 0.20),
-      accentMat
+      new THREE.TorusGeometry(rimRadius, rimTube + 0.004, 10, 8, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
     );
-    topBand.rotation.z = Math.PI / 2 - 0.10;
+    topBand.rotation.z = Math.PI / 2 - 0.11;
     wheel.add(topBand);
 
-    const spokeMat = wStyle === 'muscle' ? metalMat : carbonMat;
-    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(rimRadius * 1.85, 0.044, 0.02), spokeMat);
+    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(rimRadius * 1.85, 0.042, 0.02), metalMat);
     wheel.add(spokeH);
-    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.048, rimRadius * 0.9, 0.02), spokeMat);
+    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.046, rimRadius * 0.9, 0.02), carbonMat);
     spokeV.position.set(0, -rimRadius * 0.48, 0);
     wheel.add(spokeV);
+
+    // Iconic 4-position Sport Response Rotary Pod at 4-o'clock
+    const modePod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 14), accentMat);
+    modePod.rotation.x = Math.PI / 2;
+    modePod.position.set(0.085, -0.068, 0.014);
+    wheel.add(modePod);
   }
 
-  // Brushed Aluminum Paddle Shifters
   const paddleL = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.095, 0.008), metalMat);
   paddleL.position.set(-0.112, 0.014, -0.028);
   const paddleR = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.095, 0.008), metalMat);
   paddleR.position.set(0.112, 0.014, -0.028);
   wheel.add(paddleL, paddleR);
 
-  // Center Hub + Accent Trim Ring
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.06, 0.034, 22), carbonMat);
   hub.rotation.x = Math.PI / 2;
   wheel.add(hub);
@@ -121,7 +115,6 @@ function buildSteeringWheel(carSpec, carbonMat, alcantaraMat, metalMat) {
   hubRing.position.z = 0.018;
   wheel.add(hubRing);
 
-  // Integrated 8-LED RPM Shift Bar on top of wheel hub
   const shiftLeds = [];
   for (let i = 0; i < 8; i++) {
     const led = new THREE.Mesh(
@@ -137,50 +130,48 @@ function buildSteeringWheel(carSpec, carbonMat, alcantaraMat, metalMat) {
 }
 
 export function buildPlayerCockpit(scene, carSpec) {
-  const group = new THREE.Group();
+  // Root group positioned at road contact; chassisGroup tilts/compresses with 4-corner suspension!
+  const rootGroup = new THREE.Group();
+  const chassisGroup = new THREE.Group();
+  rootGroup.add(chassisGroup);
 
   const carbonTex = createCarbonTexture();
-  const carbonMat = new THREE.MeshStandardMaterial({
+  const carbonMat = new THREE.MeshPhysicalMaterial({
     map: carbonTex,
-    roughness: 0.44,
-    metalness: 0.36
+    roughness: 0.36,
+    metalness: 0.40,
+    clearcoat: 0.6
   });
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: carSpec.paintColor,
-    metalness: carSpec.bodyStyle === 'prototype' ? 0.35 : 0.62,
-    roughness: carSpec.bodyStyle === 'prototype' ? 0.35 : 0.16,
-    clearcoat: carSpec.bodyStyle === 'prototype' ? 0.45 : 1.0,
-    clearcoatRoughness: 0.07
-  });
-  const accentMat = new THREE.MeshPhysicalMaterial({
-    color: carSpec.accentColor,
-    metalness: 0.35,
-    roughness: 0.22,
-    clearcoat: 0.85
+    metalness: 0.68,
+    roughness: 0.13,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.85
   });
   const alcantaraMat = new THREE.MeshStandardMaterial({
-    color: 0x101319,
+    color: 0x0e1117,
     roughness: 0.94,
     metalness: 0.06
   });
   const metalMat = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
-    metalness: 0.88,
-    roughness: 0.22
+    metalness: 0.90,
+    roughness: 0.18
   });
-  const interiorGlowMat = new THREE.MeshBasicMaterial({ color: carSpec.interiorAccent || 0x38bdf8 });
+  const interiorGlowMat = new THREE.MeshBasicMaterial({ color: carSpec.interiorAccent || 0xf59e0b });
 
-  // 1) Full Sculpted Exterior Mesh (shown in 3D Showroom & 3rd-Person Chase View!)
+  // 1) Full Sculpted Exterior Mesh (shown in 3D Marina Showroom & 3rd-Person Spring-Arm Chase View)
   const exteriorMesh = createDetailedCarMesh(carSpec, { includeCabinInteriorCutout: true });
-  group.add(exteriorMesh);
+  chassisGroup.add(exteriorMesh);
 
-  // 2) Dedicated 1st-Person Interior & Sculpted Hood Group (shown in 1st-Person Cockpit & Hood Cam)
+  // 2) Dedicated 1st-Person Interior & Sculpted Hood Group
   const cockpitGroup = new THREE.Group();
 
-  // Sculpted Hood visible through windshield (matched to selected car style & paint)
   const hoodShape = new THREE.Shape();
-  hoodShape.moveTo(-2.35, 0.46);
-  hoodShape.quadraticCurveTo(-1.65, 0.68, -0.78, 0.74);
+  hoodShape.moveTo(-2.35, 0.44);
+  hoodShape.quadraticCurveTo(-1.65, 0.66, -0.78, 0.73);
   hoodShape.lineTo(-0.78, 0.56);
   hoodShape.lineTo(-2.35, 0.34);
   hoodShape.closePath();
@@ -198,35 +189,40 @@ export function buildPlayerCockpit(scene, carSpec) {
   fpHood.receiveShadow = true;
   cockpitGroup.add(fpHood);
 
-  // Hood vents / power bulge / stripes
-  const hoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.035, 0.62), carbonMat);
-  hoodVent.position.set(0, 0.73, -1.55);
-  hoodVent.rotation.x = 0.1;
-  cockpitGroup.add(hoodVent);
+  if (carSpec.bodyStyle === 'mclaren') {
+    // Exposed Carbon-Fiber Aero Hood Channel visible from cockpit
+    const carbonInsert = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.032, 1.05), carbonMat);
+    carbonInsert.position.set(0, 0.70, -1.56);
+    carbonInsert.rotation.x = 0.13;
+    cockpitGroup.add(carbonInsert);
 
-  if (carSpec.bodyStyle === 'gt3' || carSpec.bodyStyle === 'muscle') {
-    [-0.22, 0.22].forEach(x => {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.015, 1.45), accentMat);
-      stripe.position.set(x, 0.735, -1.52);
-      stripe.rotation.x = 0.11;
-      cockpitGroup.add(stripe);
+    [-0.90, 0.90].forEach(x => {
+      const bladeFender = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.19, 1.52), paintMat);
+      bladeFender.position.set(x, 0.70, -1.44);
+      bladeFender.rotation.x = 0.10;
+      cockpitGroup.add(bladeFender);
+    });
+  } else {
+    // Iconic Porsche Raised Pontoon Front Fenders + Carbon Frunk Vents visible through windshield!
+    [-0.25, 0.25].forEach(x => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.03, 0.44), carbonMat);
+      vent.position.set(x, 0.71, -1.52);
+      vent.rotation.x = 0.12;
+      cockpitGroup.add(vent);
+    });
+
+    [-0.86, 0.86].forEach(x => {
+      const pontoon = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.26, 1.58), paintMat);
+      pontoon.position.set(x, 0.76, -1.44);
+      pontoon.rotation.x = 0.07;
+      cockpitGroup.add(pontoon);
     });
   }
 
-  // Sculpted front fenders visible at left/right corners of windshield
-  [-0.92, 0.92].forEach(x => {
-    const fender = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 1.55), paintMat);
-    fender.position.set(x, 0.72, -1.42);
-    fender.rotation.x = 0.08;
-    cockpitGroup.add(fender);
-  });
-
-  // Curved Alcantara Dashboard Cowl (smooth extruded profile!)
   const curvedDash = createCurvedDashMesh(alcantaraMat);
   curvedDash.position.set(0, 0.69, -0.56);
   cockpitGroup.add(curvedDash);
 
-  // Carbon Center Trim & Thin Motorsport Ambient Light Line
   const dashCarbonTrim = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.06, 0.04), carbonMat);
   dashCarbonTrim.position.set(0, 0.95, -0.25);
   cockpitGroup.add(dashCarbonTrim);
@@ -235,40 +231,36 @@ export function buildPlayerCockpit(scene, carSpec) {
   ambientLine.position.set(0, 0.985, -0.24);
   cockpitGroup.add(ambientLine);
 
-  // Hooded Carbon Binnacle over Digital TFT Instrument Cluster
   const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.36), carbonMat);
   binnacle.position.set(0, 1.07, -0.45);
   cockpitGroup.add(binnacle);
 
-  // Interior Alcantara Side Bolsters
   [-0.90, 0.90].forEach(x => {
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.44, 1.25), alcantaraMat);
     door.position.set(x, 0.88, -0.05);
     cockpitGroup.add(door);
   });
 
-  // Slim Matte-Carbon A-Pillars + Roll-Cage Tube + Side Mirrors
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.72 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.72 });
   [-0.85, 0.85].forEach(x => {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.92, 0.075), pillarMat);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.075), pillarMat);
     pillar.position.set(x, 1.33, -0.42);
     pillar.rotation.x = 0.44;
     pillar.rotation.z = x < 0 ? -0.14 : 0.14;
     cockpitGroup.add(pillar);
 
-    // Roll-cage structural tube inside A-pillar
-    if (carSpec.bodyStyle === 'gt3' || carSpec.bodyStyle === 'prototype') {
-      const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.86, 8), carbonMat);
-      cage.position.set(x * 0.93, 1.31, -0.37);
-      cage.rotation.x = 0.44;
-      cage.rotation.z = x < 0 ? -0.14 : 0.14;
-      cockpitGroup.add(cage);
-    }
+    const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.86, 8), carbonMat);
+    cage.position.set(x * 0.93, 1.31, -0.37);
+    cage.rotation.x = 0.44;
+    cage.rotation.z = x < 0 ? -0.14 : 0.14;
+    cockpitGroup.add(cage);
 
-    // Side Mirror visible from driver seat
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.05), carbonMat);
     arm.position.set(x > 0 ? 1.0 : -1.0, 1.02, -0.52);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.10, 0.12), paintMat);
+    const housing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.19, 0.10, 0.12),
+      carSpec.bodyStyle === 'mclaren' ? carbonMat : paintMat
+    );
     housing.position.set(x > 0 ? 1.11 : -1.11, 1.04, -0.52);
     const mGlass = new THREE.Mesh(
       new THREE.PlaneGeometry(0.16, 0.08),
@@ -278,20 +270,10 @@ export function buildPlayerCockpit(scene, carSpec) {
     cockpitGroup.add(arm, housing, mGlass);
   });
 
-  // Roof Header & Subtle Tinted Sun Strip
   const topHeader = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.06, 0.14), alcantaraMat);
   topHeader.position.set(0, 1.68, -0.2);
   cockpitGroup.add(topHeader);
 
-  const sunStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.62, 0.075),
-    new THREE.MeshBasicMaterial({ color: 0x05070c, transparent: true, opacity: 0.85 })
-  );
-  sunStrip.position.set(0, 1.62, -0.26);
-  sunStrip.rotation.x = 0.25;
-  cockpitGroup.add(sunStrip);
-
-  // Rearview Mirror
   const rvm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.085, 0.04), alcantaraMat);
   rvm.position.set(0, 1.55, -0.34);
   const rvmGlass = new THREE.Mesh(
@@ -301,7 +283,7 @@ export function buildPlayerCockpit(scene, carSpec) {
   rvmGlass.position.set(0, 1.55, -0.317);
   cockpitGroup.add(rvm, rvmGlass);
 
-  // High-Res Modern Motorsport TFT Instrument Cluster
+  // Digital TFT Instrument Cluster
   const dashCanvas = document.createElement('canvas');
   dashCanvas.width = 512;
   dashCanvas.height = 192;
@@ -316,7 +298,6 @@ export function buildPlayerCockpit(scene, carSpec) {
   dashScreen.rotation.x = -0.21;
   cockpitGroup.add(dashScreen);
 
-  // Car-specific 3D Steering Wheel
   const { wheel: steeringWheel, shiftLeds, paddleL, paddleR } = buildSteeringWheel(
     carSpec,
     carbonMat,
@@ -324,47 +305,127 @@ export function buildPlayerCockpit(scene, carSpec) {
     metalMat
   );
   cockpitGroup.add(steeringWheel);
-  group.add(cockpitGroup);
+  chassisGroup.add(cockpitGroup);
 
-  // Exhaust Backfire Flames (visible in Chase view)
+  // Exhaust Backfire Flames (High-mount on McLaren vs Center-exit on Porsche!)
   const exhaustMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
   const exhaustFlames = [];
-  [-0.32, 0.32].forEach(x => {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.55, 8), exhaustMat);
+  const exhaustPositions = carSpec.bodyStyle === 'mclaren'
+    ? [[-0.24, 0.64, 2.52], [0.24, 0.64, 2.52]]
+    : [[-0.12, 0.27, 2.55], [0.12, 0.27, 2.55]];
+
+  exhaustPositions.forEach(([ex, ey, ez]) => {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.56, 8), exhaustMat);
     flame.rotation.x = Math.PI / 2;
-    flame.position.set(x, 0.28, 2.52);
-    group.add(flame);
+    flame.position.set(ex, ey, ez);
+    chassisGroup.add(flame);
     exhaustFlames.push(flame);
   });
 
   // Night Mode Real Headlight SpotLights
-  const headlightL = new THREE.SpotLight(0xfffbeb, 0, 130, Math.PI / 4.0, 0.45, 1.25);
-  headlightL.position.set(-0.72, 0.58, -2.42);
+  const headlightL = new THREE.SpotLight(0xfffbeb, 0, 140, Math.PI / 3.8, 0.45, 1.2);
+  headlightL.position.set(-0.70, 0.58, -2.38);
   const hlTargetL = new THREE.Object3D();
-  hlTargetL.position.set(-0.72, -0.1, -34);
-  group.add(headlightL, hlTargetL);
+  hlTargetL.position.set(-0.70, -0.1, -36);
+  chassisGroup.add(headlightL, hlTargetL);
   headlightL.target = hlTargetL;
 
-  const headlightR = new THREE.SpotLight(0xfffbeb, 0, 130, Math.PI / 4.0, 0.45, 1.25);
-  headlightR.position.set(0.72, 0.58, -2.42);
+  const headlightR = new THREE.SpotLight(0xfffbeb, 0, 140, Math.PI / 3.8, 0.45, 1.2);
+  headlightR.position.set(0.70, 0.58, -2.38);
   const hlTargetR = new THREE.Object3D();
-  hlTargetR.position.set(0.72, -0.1, -34);
-  group.add(headlightR, hlTargetR);
+  hlTargetR.position.set(0.70, -0.1, -36);
+  chassisGroup.add(headlightR, hlTargetR);
   headlightR.target = hlTargetR;
 
-  scene.add(group);
+  scene.add(rootGroup);
 
-  const accentCss = '#' + (carSpec.interiorAccent || 0x38bdf8).toString(16).padStart(6, '0');
+  const accentCss = '#' + (carSpec.interiorAccent || 0xf59e0b).toString(16).padStart(6, '0');
+  let wingDeployHeight = 0;
+  let wingPitchAngle = 0;
+
+  function setPaintColor(hexColor) {
+    paintMat.color.setHex(hexColor);
+    if (exteriorMesh.userData.paintMat) {
+      exteriorMesh.userData.paintMat.color.setHex(hexColor);
+    }
+  }
 
   function setCameraVisibility(isFirstPerson, isShowroom = false) {
     if (isShowroom || !isFirstPerson) {
-      // Show sleek sculpted full exterior car; hide interior duplicate hood
       exteriorMesh.visible = true;
       cockpitGroup.visible = false;
     } else {
-      // 1st-person driver seat: hide solid exterior roof/body so interior cockpit & sculpted hood render cleanly
       exteriorMesh.visible = false;
       cockpitGroup.visible = true;
+    }
+  }
+
+  function updateAeroAndSuspension({
+    dt,
+    speed,
+    steerAngle,
+    brakeAxis,
+    nitroActive,
+    suspHeave = 0,
+    suspPitch = 0,
+    suspRoll = 0,
+    showroomDemo = false
+  }) {
+    // 1) 4-Corner Chassis Suspension Travel (Heave, Dive/Squat Pitch, Cornering Body Roll)
+    chassisGroup.position.y = suspHeave;
+    chassisGroup.rotation.x = suspPitch;
+    chassisGroup.rotation.z = suspRoll;
+
+    // 2) Front Wheel Steering Angle & Counter-Compression on Wheel Pivots
+    const pivots = exteriorMesh.userData.wheelPivots || [];
+    pivots.forEach((pv, idx) => {
+      if (pv.userData.isFront) {
+        pv.rotation.y = -steerAngle * 0.42;
+      }
+      // Keep tires planted on tarmac while body rolls/heaves
+      const sideSign = idx % 2 === 0 ? -1 : 1;
+      const foreSign = idx < 2 ? -1 : 1;
+      const wheelComp = -suspHeave * 0.65 + sideSign * suspRoll * 0.55 + foreSign * suspPitch * 0.6;
+      pv.position.y = pv.userData.baseY + Math.max(-0.05, Math.min(0.06, wheelComp));
+    });
+
+    // 3) Active Rear Aero Wing Deployment (Car A McLaren Airbrake vs Car B Porsche DRS)
+    const wing = exteriorMesh.userData.activeWingGroup;
+    if (wing) {
+      let targetH = 0;
+      let targetPitch = 0.06;
+
+      if (carSpec.physics.hasActiveAero) {
+        if (showroomDemo) {
+          // Subtle showroom active-aero breathing showcase
+          const cycle = Math.sin(performance.now() * 0.0016);
+          targetH = cycle > 0.2 ? 0.10 : 0.03;
+          targetPitch = cycle > 0.5 ? 0.36 : 0.12;
+        } else if (brakeAxis > 0.16 && Math.abs(speed) > 10) {
+          // AIRBRAKE DEPLOYED! Wing rises high and tilts steeply into wind
+          targetH = 0.14;
+          targetPitch = 0.58 * Math.min(1, 0.5 + brakeAxis * 0.6);
+        } else if (nitroActive) {
+          // DRS LOW-DRAG STREAMLINE
+          targetH = 0.03;
+          targetPitch = -0.08;
+        } else if (Math.abs(speed) > 26) {
+          // HIGH-SPEED DOWNFORCE TRIM
+          targetH = 0.085;
+          targetPitch = 0.18 + Math.abs(steerAngle) * 0.08;
+        } else {
+          targetH = 0.0;
+          targetPitch = 0.02;
+        }
+      } else if (wing.userData.isPorscheDRS) {
+        targetH = 0;
+        targetPitch = nitroActive ? -0.06 : 0.15;
+      }
+
+      wingDeployHeight += (targetH - wingDeployHeight) * Math.min(1, dt * 8.5);
+      wingPitchAngle += (targetPitch - wingPitchAngle) * Math.min(1, dt * 9.5);
+      wing.position.y = wing.userData.baseY + wingDeployHeight;
+      wing.rotation.x = wingPitchAngle;
     }
   }
 
@@ -377,33 +438,29 @@ export function buildPlayerCockpit(scene, carSpec) {
     nitroCharge,
     nitroActive,
     steerAngle,
-    lap,
-    maxLaps
+    aeroStateLabel = 'AERO AUTO'
   }) {
-    dashCtx.fillStyle = '#06080e';
+    dashCtx.fillStyle = '#05080f';
     dashCtx.fillRect(0, 0, 512, 192);
 
-    // Subtle carbon telemetry frame
-    dashCtx.strokeStyle = nitroActive ? '#38bdf8' : 'rgba(255,255,255,0.14)';
+    dashCtx.strokeStyle = nitroActive ? '#22d3ee' : 'rgba(245,158,11,0.28)';
     dashCtx.lineWidth = 3;
     dashCtx.strokeRect(4, 4, 504, 184);
 
-    // Top Segmented RPM Bar (GT3 / F1 TFT style)
-    const rpmRatio = Math.min(1, Math.max(0, (rpm - 1200) / 7600));
+    const rpmRatio = Math.min(1, Math.max(0, (rpm - 1200) / 7800));
     const segments = 24;
     const activeSegs = Math.round(rpmRatio * segments);
     for (let i = 0; i < segments; i++) {
       const sx = 18 + i * 20;
-      let col = '#171c26';
+      let col = '#151b26';
       if (i < activeSegs) {
-        col = i < 14 ? '#e2e8f0' : (i < 19 ? '#f59e0b' : '#ef4444');
+        col = i < 13 ? '#22d3ee' : (i < 19 ? '#f59e0b' : '#ef4444');
       }
       dashCtx.fillStyle = col;
       dashCtx.fillRect(sx, 16, 15, 22);
     }
 
-    // Center Gear Box
-    dashCtx.fillStyle = '#0e131d';
+    dashCtx.fillStyle = '#0c121e';
     dashCtx.fillRect(216, 52, 80, 92);
     dashCtx.strokeStyle = accentCss;
     dashCtx.lineWidth = 2;
@@ -414,30 +471,27 @@ export function buildPlayerCockpit(scene, carSpec) {
     dashCtx.textBaseline = 'middle';
     dashCtx.fillText(String(gear), 256, 100);
 
-    // Left: Digital Speed + Car Code
     dashCtx.fillStyle = '#f8fafc';
     dashCtx.font = '900 62px Orbitron, monospace';
     dashCtx.textAlign = 'left';
     dashCtx.fillText(String(kmh).padStart(3, '0'), 22, 100);
     dashCtx.fillStyle = '#94a3b8';
-    dashCtx.font = '700 15px Inter, sans-serif';
+    dashCtx.font = '700 14px Inter, sans-serif';
     dashCtx.fillText(`KM/H · ${carSpec.name}`, 24, 140);
 
-    // Right: Lap & DRS/Nitro Bar
-    dashCtx.fillStyle = '#cbd5e1';
-    dashCtx.font = '700 17px Orbitron, monospace';
+    dashCtx.fillStyle = '#f59e0b';
+    dashCtx.font = '700 15px Orbitron, monospace';
     dashCtx.textAlign = 'right';
-    dashCtx.fillText(`LAP ${lap}/${maxLaps}`, 490, 72);
+    dashCtx.fillText(aeroStateLabel, 490, 72);
 
     dashCtx.fillStyle = '#181e29';
     dashCtx.fillRect(326, 94, 164, 16);
-    dashCtx.fillStyle = nitroActive ? '#7dd3fc' : '#0284c7';
+    dashCtx.fillStyle = nitroActive ? '#67e8f9' : '#06b6d4';
     dashCtx.fillRect(326, 94, Math.floor(164 * Math.max(0, Math.min(1, nitroCharge))), 16);
-    dashCtx.fillStyle = nitroActive ? '#7dd3fc' : '#94a3b8';
-    dashCtx.font = '700 14px Orbitron, monospace';
+    dashCtx.fillStyle = nitroActive ? '#67e8f9' : '#94a3b8';
+    dashCtx.font = '700 13px Orbitron, monospace';
     dashCtx.fillText(nitroActive ? 'DRS ACTIVE' : 'DRS BOOST', 490, 134);
 
-    // Bottom Smooth Analog Brake & Throttle Bars
     dashCtx.fillStyle = '#161b24';
     dashCtx.fillRect(18, 162, 136, 12);
     dashCtx.fillStyle = '#ef4444';
@@ -448,7 +502,6 @@ export function buildPlayerCockpit(scene, carSpec) {
     dashCtx.fillStyle = '#10b981';
     dashCtx.fillRect(358, 162, Math.round(136 * throttleAxis), 12);
 
-    // Center Steering Precision Indicator
     dashCtx.fillStyle = '#161b24';
     dashCtx.fillRect(170, 165, 172, 6);
     const sPos = 256 + steerAngle * 76;
@@ -459,18 +512,19 @@ export function buildPlayerCockpit(scene, carSpec) {
   }
 
   function setNightMode(isNight) {
-    const intensity = isNight ? 20 : 0;
+    const intensity = isNight ? 24 : 0;
     headlightL.intensity = intensity;
     headlightR.intensity = intensity;
   }
 
   function dispose() {
-    scene.remove(group);
+    scene.remove(rootGroup);
     dashTex.dispose();
   }
 
   return {
-    group,
+    group: rootGroup,
+    chassisGroup,
     steeringWheel,
     shiftLeds,
     paddleL,
@@ -479,7 +533,9 @@ export function buildPlayerCockpit(scene, carSpec) {
     exhaustMat,
     exhaustFlames,
     playerWheels: exteriorMesh.userData.wheels || [],
+    setPaintColor,
     setCameraVisibility,
+    updateAeroAndSuspension,
     updateDash,
     setNightMode,
     dispose

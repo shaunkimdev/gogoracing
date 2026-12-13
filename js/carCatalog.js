@@ -1,202 +1,146 @@
-// 100% Original Procedural Motorsport Vehicle Catalog (MIT License — Commercial-Use Safe)
-// Tuned for velvety smooth progressive acceleration/braking and confident corner-following handling.
+// GOGO RACING v3.0 — Hero Car Catalog (McLaren-Style Active Aero vs. Porsche-Style Widebody)
+// 100% Procedural Original 3D Geometry & Simcade Physics Profiles (MIT License)
+
+export const PAINT_SWATCHES = [
+  { id: 'papaya', name: 'Papaya Spark', hex: 0xf97316, css: '#f97316' },
+  { id: 'riviera', name: 'Riviera Turquoise', hex: 0x06b6d4, css: '#06b6d4' },
+  { id: 'gtsilver', name: 'GT Liquid Silver', hex: 0xcbd5e1, css: '#cbd5e1' },
+  { id: 'guards', name: 'Guards Crimson', hex: 0xdc2626, css: '#dc2626' },
+  { id: 'python', name: 'Python Emerald', hex: 0x10b981, css: '#10b981' },
+  { id: 'miami', name: 'Miami Ultraviolet', hex: 0x8b5cf6, css: '#8b5cf6' },
+  { id: 'sunburst', name: 'Racing Sunburst', hex: 0xeab308, css: '#eab308' },
+  { id: 'obsidian', name: 'Stealth Carbon', hex: 0x1e293b, css: '#334155' }
+];
 
 export const CAR_CATALOG = [
   {
-    id: 'valkyrie-gt3',
-    name: 'VALKYRIE GT3',
-    category: 'GT3 레이스카',
-    tagline: '정교한 밸런스와 안정적인 고속 코너링의 정석',
-    bodyStyle: 'gt3',
+    id: 'mclaren-aero',
+    heroBadge: 'CAR A · McLAREN STYLE',
+    name: 'SOLARIS 765 AERO',
+    category: 'Carbon Active-Aero Supercar',
+    tagline: '초경량 카본 파이버 바디 · 브레이킹 액티브 에어로 윙 전개 · 면도날 같은 턴인 응답성',
+    traitSummary: 'ACTIVE AIRBRAKE WING · HIGH DOWNFORCE · RAZOR TURN-IN',
+    bodyStyle: 'mclaren',
     wheelStyle: 'gt3',
-    paintColor: 0xb91c1c,
-    secondaryColor: 0x111827,
-    accentColor: 0xf8fafc,
-    caliperColor: 0xeab308,
-    rimColor: 0x1e293b,
-    interiorAccent: 0xef4444,
-    physics: {
-      maxSpeedMs: 76.0,        // ~274 km/h
-      nitroBonusMs: 10.0,      // ~310 km/h with DRS
-      accelBase: 8.2,          // Smooth realistic acceleration (0-100 in ~4.6s)
-      brakeDecel: 12.8,        // Progressive, smooth deceleration
-      reverseAccel: 6.2,       // Smooth reverse torque
-      maxReverseMs: 16.0,      // ~58 km/h max reverse
-      lowSpeedYaw: 1.38,       // Smooth, confident hairpin turn-in without wobble
-      highSpeedYaw: 0.72,      // Rock-steady on straights & smooth fast sweepers
-      grip: 0.92,
-      driftFactor: 0.06,
-      aeroDrag: 0.00046,
-      throttleRampUp: 1.6,
-      brakeRampUp: 2.0,
-      gearThresholds: [0, 52, 98, 146, 194, 240, 325]
-    },
-    audio: {
-      baseFreq: 52,
-      maxFreqAdd: 210,
-      harmonicMult: 1.505,
-      subGain: 0.36,
-      turboGain: 0.04,
-      wave: 'sawtooth'
-    },
-    ratings: { speed: 84, accel: 85, handling: 89, braking: 88, drift: 70 }
-  },
-  {
-    id: 'aether-hyperion',
-    name: 'AETHER HYPERION',
-    category: '하이퍼카',
-    tagline: '압도적 최고속도와 부드러운 초고속 크루징',
-    bodyStyle: 'hypercar',
-    wheelStyle: 'hypercar',
-    paintColor: 0xcbd5e1,
-    secondaryColor: 0x0f172a,
+    paintColor: 0xf97316,
+    secondaryColor: 0x0b0f17,
     accentColor: 0x38bdf8,
-    caliperColor: 0x06b6d4,
-    rimColor: 0xe2e8f0,
-    interiorAccent: 0x38bdf8,
-    physics: {
-      maxSpeedMs: 85.0,        // ~306 km/h
-      nitroBonusMs: 11.5,      // ~347 km/h with DRS
-      accelBase: 9.4,          // Strong yet progressive pull
-      brakeDecel: 13.2,
-      reverseAccel: 6.5,
-      maxReverseMs: 17.0,
-      lowSpeedYaw: 1.32,
-      highSpeedYaw: 0.66,
-      grip: 0.90,
-      driftFactor: 0.055,
-      aeroDrag: 0.00040,
-      throttleRampUp: 1.5,
-      brakeRampUp: 1.9,
-      gearThresholds: [0, 60, 112, 166, 218, 270, 360]
-    },
-    audio: {
-      baseFreq: 64,
-      maxFreqAdd: 245,
-      harmonicMult: 2.0,
-      subGain: 0.28,
-      turboGain: 0.06,
-      wave: 'sawtooth'
-    },
-    ratings: { speed: 99, accel: 96, handling: 84, braking: 86, drift: 65 }
-  },
-  {
-    id: 'kurogane-rspec',
-    name: 'KUROGANE R-SPEC',
-    category: 'JDM 터보 쿠페',
-    tagline: '민첩한 코너링과 부드러운 파워 슬라이드',
-    bodyStyle: 'jdm',
-    wheelStyle: 'round',
-    paintColor: 0x1d4ed8,
-    secondaryColor: 0x111827,
-    accentColor: 0xfacc15,
-    caliperColor: 0xef4444,
-    rimColor: 0xb45309,
-    interiorAccent: 0xfacc15,
-    physics: {
-      maxSpeedMs: 73.0,        // ~263 km/h
-      nitroBonusMs: 10.5,
-      accelBase: 8.0,
-      brakeDecel: 12.2,
-      reverseAccel: 6.0,
-      maxReverseMs: 15.5,
-      lowSpeedYaw: 1.48,       // Agile yet stable turn-in
-      highSpeedYaw: 0.78,
-      grip: 0.86,
-      driftFactor: 0.11,
-      aeroDrag: 0.00050,
-      throttleRampUp: 1.7,
-      brakeRampUp: 2.1,
-      gearThresholds: [0, 50, 94, 138, 184, 228, 315]
-    },
-    audio: {
-      baseFreq: 48,
-      maxFreqAdd: 192,
-      harmonicMult: 1.5,
-      subGain: 0.34,
-      turboGain: 0.09,
-      wave: 'sawtooth'
-    },
-    ratings: { speed: 78, accel: 82, handling: 94, braking: 84, drift: 96 }
-  },
-  {
-    id: 'apex-formula-x',
-    name: 'APEX FORMULA X',
-    category: '프로토타입 레이서',
-    tagline: '레일 위를 달리는 듯한 코너링과 최강 다운포스',
-    bodyStyle: 'prototype',
-    wheelStyle: 'yoke',
-    paintColor: 0x18181b,
-    secondaryColor: 0x09090b,
-    accentColor: 0xf97316,
     caliperColor: 0xf97316,
-    rimColor: 0x27272a,
+    rimColor: 0x1e293b,
     interiorAccent: 0xf97316,
     physics: {
-      maxSpeedMs: 80.0,        // ~288 km/h
-      nitroBonusMs: 10.5,
-      accelBase: 9.0,
-      brakeDecel: 15.0,        // Prototype carbon brakes (still smooth!)
-      reverseAccel: 6.4,
-      maxReverseMs: 16.0,
-      lowSpeedYaw: 1.52,       // Planted corner tracking
-      highSpeedYaw: 0.82,
-      grip: 0.98,
-      driftFactor: 0.03,
-      aeroDrag: 0.00044,
-      throttleRampUp: 1.65,
-      brakeRampUp: 2.2,
-      gearThresholds: [0, 56, 106, 156, 206, 254, 340]
+      hasActiveAero: true,
+      maxSpeedMs: 86.5,          // ~311 km/h (352 km/h w/ DRS)
+      nitroBonusMs: 11.5,
+      accelBase: 10.1,
+      brakeDecel: 15.8,          // Enhanced by active rear airbrake wing
+      airbrakeBonusDecel: 2.8,   // Extra aerodynamic braking force at high speed
+      reverseAccel: 6.5,
+      maxReverseMs: 17.0,
+      lowSpeedYaw: 1.54,         // Razor-sharp steering response
+      highSpeedYaw: 0.90,        // High-downforce fast sweeper authority
+      steeringSharpness: 7.5,
+      downforceCoeff: 1.45,      // Glued to the tarmac at high speed
+      rearWeightBias: 0.52,      // Neutral mid-engine carbon chassis
+      cornerExitTraction: 1.06,
+      grip: 0.95,
+      driftFactor: 0.068,
+      driftRecovery: 5.8,
+      suspensionStiffness: 1.24,
+      suspensionTravelMax: 0.055,
+      aeroDrag: 0.00041,
+      throttleRampUp: 1.85,
+      brakeRampUp: 2.35,
+      gearThresholds: [0, 58, 108, 160, 212, 262, 358]
     },
     audio: {
-      baseFreq: 72,
-      maxFreqAdd: 268,
-      harmonicMult: 1.66,
-      subGain: 0.22,
-      turboGain: 0.075,
+      baseFreq: 66,
+      maxFreqAdd: 262,
+      harmonicMult: 1.98,
+      subGain: 0.28,
+      turboGain: 0.088,
+      crackleGain: 0.16,
       wave: 'sawtooth'
     },
-    ratings: { speed: 90, accel: 92, handling: 99, braking: 99, drift: 55 }
+    ratings: {
+      speed: 96,
+      accel: 93,
+      handling: 99,
+      downforce: 98,
+      drift: 74
+    }
   },
   {
-    id: 'titan-v8-muscle',
-    name: 'TITAN V8 GT',
-    category: '슈퍼차저 머슬 GT',
-    tagline: '묵직한 V8 토크와 여유롭고 부드러운 크루징',
-    bodyStyle: 'muscle',
-    wheelStyle: 'muscle',
-    paintColor: 0x14532d,
+    id: 'porsche-widebody',
+    heroBadge: 'CAR B · PORSCHE STYLE',
+    name: 'STUTTGART 992 RS',
+    category: 'Rear-Biased Widebody GT',
+    tagline: '클래식 와이드바디 실루엣 · 압도적 코너 탈출 트랙션 · 리어 하중 이동 파워 슬라이드',
+    traitSummary: 'WIDEBODY TRACTION · REAR WEIGHT BIAS · POWER-SLIDE CONTROL',
+    bodyStyle: 'porsche',
+    wheelStyle: 'round',
+    paintColor: 0x06b6d4,
     secondaryColor: 0x0f172a,
-    accentColor: 0xd6c7a1,
-    caliperColor: 0xdc2626,
-    rimColor: 0x94a3b8,
-    interiorAccent: 0x34d399,
+    accentColor: 0xfacc15,
+    caliperColor: 0xfacc15,
+    rimColor: 0xcbd5e1,
+    interiorAccent: 0x22d3ee,
     physics: {
-      maxSpeedMs: 74.5,        // ~268 km/h
-      nitroBonusMs: 9.5,
-      accelBase: 8.4,
-      brakeDecel: 11.4,
-      reverseAccel: 5.8,
-      maxReverseMs: 15.0,
-      lowSpeedYaw: 1.28,
-      highSpeedYaw: 0.64,
-      grip: 0.86,
-      driftFactor: 0.095,
-      aeroDrag: 0.00050,
-      throttleRampUp: 1.4,
-      brakeRampUp: 1.8,
-      gearThresholds: [0, 52, 98, 144, 190, 236, 315]
+      hasActiveAero: false,
+      maxSpeedMs: 83.8,          // ~302 km/h (341 km/h w/ DRS)
+      nitroBonusMs: 11.0,
+      accelBase: 10.7,           // Superior rear-engine launch & corner-exit bite
+      brakeDecel: 14.3,
+      airbrakeBonusDecel: 0.6,
+      reverseAccel: 6.4,
+      maxReverseMs: 16.5,
+      lowSpeedYaw: 1.46,
+      highSpeedYaw: 0.82,
+      steeringSharpness: 6.1,
+      downforceCoeff: 1.20,
+      rearWeightBias: 0.65,      // Heavy rear weight transfer -> controlled power-slides!
+      cornerExitTraction: 1.28,  // Rockets out of corners under throttle!
+      grip: 0.89,
+      driftFactor: 0.145,        // Forgiving, fun high-speed power-slides
+      driftRecovery: 4.4,
+      suspensionStiffness: 0.94, // Rich visible suspension travel, squat & roll
+      suspensionTravelMax: 0.075,
+      aeroDrag: 0.00044,
+      throttleRampUp: 1.95,
+      brakeRampUp: 2.15,
+      gearThresholds: [0, 54, 102, 152, 202, 252, 345]
     },
     audio: {
-      baseFreq: 36,
-      maxFreqAdd: 142,
-      harmonicMult: 1.33,
-      subGain: 0.54,
-      turboGain: 0.05,
+      baseFreq: 54,
+      maxFreqAdd: 278,
+      harmonicMult: 1.503,       // Signature metallic Flat-6 fifth harmonic wail
+      subGain: 0.39,
+      turboGain: 0.025,
+      crackleGain: 0.22,
       wave: 'sawtooth'
     },
-    ratings: { speed: 82, accel: 87, handling: 80, braking: 80, drift: 88 }
+    ratings: {
+      speed: 91,
+      accel: 97,
+      handling: 92,
+      downforce: 88,
+      drift: 98
+    }
   }
+];
+
+export const RIVAL_AI_PRESETS = [
+  { name: 'RIVIERA 765 SPIDER', baseCarId: 'mclaren-aero', paintColor: 0xdc2626, accentColor: 0xf8fafc, speed: 65.5, lane: -3.5, startT: 0.018 },
+  { name: 'MONACO 992 GT3', baseCarId: 'porsche-widebody', paintColor: 0xeab308, accentColor: 0x0f172a, speed: 63.0, lane: 3.5, startT: 0.032 },
+  { name: 'MIAMI 765 LT', baseCarId: 'mclaren-aero', paintColor: 0x8b5cf6, accentColor: 0x22d3ee, speed: 60.5, lane: -2.8, startT: 0.048 },
+  { name: 'AZURE 992 TURBO', baseCarId: 'porsche-widebody', paintColor: 0x10b981, accentColor: 0xfef08a, speed: 67.2, lane: 2.9, startT: 0.064 }
+];
+
+export const TRAFFIC_PRESETS = [
+  { name: 'Coastal Cabriolet', paintColor: 0xf8fafc, speed: 29.0, lane: 4.8, startT: 0.16 },
+  { name: 'Marina Grand Tourer', paintColor: 0x334155, speed: 32.0, lane: -4.6, startT: 0.34 },
+  { name: 'Sunset Roadster', paintColor: 0xfb7185, speed: 27.5, lane: 4.9, startT: 0.56 },
+  { name: 'Riviera Saloon', paintColor: 0x38bdf8, speed: 30.5, lane: -4.5, startT: 0.77 }
 ];
 
 export function getCarById(id) {

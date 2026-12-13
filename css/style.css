@@ -12,9 +12,9 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #080a0f;
-  color: #f4f6f9;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #070b13;
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   touch-action: manipulation;
 }
 
@@ -26,6 +26,11 @@ body {
   position: fixed;
   inset: 0;
   z-index: 1;
+  cursor: grab;
+}
+
+#game-canvas-wrap:active {
+  cursor: grabbing;
 }
 
 #game-canvas-wrap canvas {
@@ -34,19 +39,29 @@ body {
   height: 100% !important;
 }
 
-/* Modern Motorsport Broadcast Dark-Carbon Glass */
+/* Riviera Golden-Hour & Obsidian Frosted Glass Panels */
 .glass-panel {
-  background: rgba(11, 14, 20, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(135deg, rgba(10, 15, 26, 0.80) 0%, rgba(15, 22, 36, 0.72) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
 }
 
 .glass-panel-strong {
-  background: rgba(10, 12, 18, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(160deg, rgba(9, 13, 23, 0.90) 0%, rgba(13, 19, 32, 0.86) 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(251, 191, 36, 0.20);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-checkpoint {
+  background: linear-gradient(180deg, rgba(8, 15, 28, 0.86) 0%, rgba(12, 24, 38, 0.78) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  box-shadow: 0 10px 32px rgba(6, 182, 212, 0.16);
 }
 
 .speed-vignette {
@@ -54,8 +69,8 @@ body {
   position: fixed;
   inset: 0;
   z-index: 4;
-  background: radial-gradient(circle at center, transparent 58%, rgba(4, 6, 12, 0.74) 100%);
-  opacity: 0.22;
+  background: radial-gradient(circle at center, transparent 58%, rgba(4, 8, 16, 0.72) 100%);
+  opacity: 0.20;
   transition: opacity 0.14s ease;
 }
 
@@ -64,7 +79,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 5;
-  background: radial-gradient(circle at center, transparent 50%, rgba(56, 189, 248, 0.26) 100%);
+  background: radial-gradient(circle at center, transparent 48%, rgba(34, 211, 238, 0.28) 100%);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -74,7 +89,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 6;
-  background: radial-gradient(circle at center, transparent 48%, rgba(220, 38, 38, 0.42) 100%);
+  background: radial-gradient(circle at center, transparent 48%, rgba(239, 68, 68, 0.42) 100%);
   opacity: 0;
   transition: opacity 0.12s ease;
 }
@@ -88,12 +103,12 @@ body {
   transition: background 0.05s, box-shadow 0.05s;
 }
 .shift-led.on-g {
-  background: #22c55e;
-  box-shadow: 0 0 8px #22c55e;
+  background: #22d3ee;
+  box-shadow: 0 0 8px #22d3ee;
 }
 .shift-led.on-y {
-  background: #eab308;
-  box-shadow: 0 0 8px #eab308;
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
 }
 .shift-led.on-r {
   background: #ef4444;
@@ -101,7 +116,7 @@ body {
 }
 .shift-led.on-b {
   background: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
 }
 
 /* F1 Starting Lights */
@@ -109,8 +124,8 @@ body {
   width: 26px;
   height: 26px;
   border-radius: 9999px;
-  background: #1a1f2b;
-  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: #171d29;
+  border: 2px solid rgba(255, 255, 255, 0.14);
   transition: background 0.08s, box-shadow 0.08s;
 }
 .start-light-pod.red {
@@ -118,24 +133,71 @@ body {
   box-shadow: 0 0 20px #ef4444, inset 0 0 7px #fecaca;
 }
 .start-light-pod.green {
-  background: #22c55e;
-  box-shadow: 0 0 24px #22c55e, inset 0 0 7px #bbf7d0;
+  background: #10b981;
+  box-shadow: 0 0 24px #10b981, inset 0 0 7px #bbf7d0;
 }
 
-/* Car Showroom Cards */
+/* Hero Car Showroom Cards (McLaren vs Porsche) */
 .car-card {
-  background: rgba(20, 24, 33, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+  background: rgba(17, 23, 36, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 .car-card:hover {
-  background: rgba(30, 36, 48, 0.85);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(26, 35, 52, 0.88);
+  border-color: rgba(251, 191, 36, 0.35);
+  transform: translateY(-1px);
 }
 .car-card.selected {
-  background: rgba(24, 30, 44, 0.95);
-  border-color: #ef4444;
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(135deg, rgba(28, 36, 56, 0.96) 0%, rgba(18, 25, 40, 0.96) 100%);
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45), 0 10px 26px rgba(245, 158, 11, 0.16);
+}
+
+/* Metallic Paint Swatch Buttons */
+.paint-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.42), 0 3px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  cursor: pointer;
+}
+.paint-swatch:hover {
+  transform: scale(1.12);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+.paint-swatch.active {
+  transform: scale(1.16);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #f59e0b, inset 0 2px 5px rgba(255, 255, 255, 0.5);
+}
+
+/* Mode Toggle Buttons */
+.mode-pill {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #94a3b8;
+  transition: all 0.15s ease;
+}
+.mode-pill.active {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(245, 158, 11, 0.20));
+  border-color: rgba(34, 211, 238, 0.65);
+  color: #f8fafc;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.18);
+}
+
+/* Custom Scrollbar inside Showroom Dock */
+.showroom-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.showroom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.showroom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
 }
 
 /* QR container */
@@ -144,7 +206,7 @@ body {
   margin: 0 auto;
   border-radius: 10px;
   background: #ffffff;
-  padding: 8px;
+  padding: 6px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
@@ -195,7 +257,7 @@ body {
 }
 
 .pedal-brake {
-  background: linear-gradient(180deg, rgba(153, 27, 27, 0.72) 0%, rgba(69, 10, 10, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.74) 0%, rgba(69, 10, 10, 0.94) 100%);
   border: 2px solid rgba(248, 113, 113, 0.45);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
 }
@@ -208,33 +270,33 @@ body {
 }
 
 .pedal-accel {
-  background: linear-gradient(180deg, rgba(6, 95, 70, 0.75) 0%, rgba(4, 47, 36, 0.94) 100%);
-  border: 2px solid rgba(52, 211, 153, 0.45);
+  background: linear-gradient(180deg, rgba(13, 148, 136, 0.78) 0%, rgba(6, 78, 59, 0.94) 100%);
+  border: 2px solid rgba(45, 212, 191, 0.48);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
 }
 .pedal-accel .pedal-fill {
-  background: linear-gradient(0deg, rgba(16, 185, 129, 0.65), rgba(52, 211, 153, 0.35));
+  background: linear-gradient(0deg, rgba(20, 184, 166, 0.68), rgba(45, 212, 191, 0.38));
 }
 .pedal-accel.pressed {
-  border-color: #6ee7b7;
-  box-shadow: 0 0 36px rgba(16, 185, 129, 0.65), inset 0 0 22px rgba(255, 255, 255, 0.18);
+  border-color: #5eead4;
+  box-shadow: 0 0 36px rgba(20, 184, 166, 0.68), inset 0 0 22px rgba(255, 255, 255, 0.18);
 }
 
 .pedal-nitro {
   touch-action: none;
-  background: linear-gradient(180deg, rgba(14, 116, 144, 0.8), rgba(15, 23, 42, 0.94));
-  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.82), rgba(15, 23, 42, 0.94));
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 .pedal-nitro.pressed {
   transform: scale(0.95);
-  box-shadow: 0 0 28px rgba(56, 189, 248, 0.8), inset 0 0 16px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.85), inset 0 0 16px rgba(255, 255, 255, 0.25);
 }
 
 .carbon-bg {
-  background-color: #080a0f;
+  background-color: #070a12;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
+    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.09), transparent 55%),
     repeating-linear-gradient(
       45deg,
       rgba(255, 255, 255, 0.015) 0px,
@@ -248,7 +310,7 @@ body {
   display: none;
 }
 
-/* Auto-lock smartphone steering wheel UI into full Landscape even if OS Portrait Lock is enabled (iOS/Android) */
+/* Auto-lock smartphone steering wheel UI into full Landscape even if OS Portrait Lock is enabled */
 @media (orientation: portrait) {
   #controller-view.auto-landscape {
     width: 100vh;
