@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=3.5';
+import { TRACK_HALF_WIDTH, TRACK_SAMPLES } from './track.js?v=3.6';
 
 const CHECKPOINT_NAMES = [
   'MARINA BOULEVARD',

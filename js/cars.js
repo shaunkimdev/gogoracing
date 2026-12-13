@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getCarById, RIVAL_AI_PRESETS, TRAFFIC_PRESETS } from './carCatalog.js?v=3.5';
-import { createCarbonTexture } from './textures.js?v=3.5';
+import { getCarById, RIVAL_AI_PRESETS, TRAFFIC_PRESETS } from './carCatalog.js?v=3.6';
+import { createCarbonTexture } from './textures.js?v=3.6';
 
 let sharedCarbonTex = null;
 function getCarbonTex() {

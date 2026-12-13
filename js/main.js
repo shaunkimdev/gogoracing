@@ -1,4 +1,4 @@
-import { SoundEngine } from './audio.js?v=3.5';
+import { SoundEngine } from './audio.js?v=3.6';
 import {
   RaceNetwork,
   MAX_MP_PLAYERS,
@@ -6,10 +6,10 @@ import {
   getOrCreatePersistentCtrlCode,
   getSavedNickname,
   saveNickname
-} from './network.js?v=3.5';
-import { GyroController, DirectMobileGyro } from './controller.js?v=3.5';
-import { RacingGame } from './game.js?v=3.5';
-import { CAR_CATALOG, PAINT_SWATCHES, getCarById } from './carCatalog.js?v=3.5';
+} from './network.js?v=3.6';
+import { GyroController, DirectMobileGyro } from './controller.js?v=3.6';
+import { RacingGame } from './game.js?v=3.6';
+import { CAR_CATALOG, PAINT_SWATCHES, getCarById } from './carCatalog.js?v=3.6';
 
 function getRouteInfo() {
   const hash = window.location.hash || '';
@@ -108,14 +108,14 @@ function bootstrap() {
   let guestReady = true;
   let activeDockTab = 'garage'; // 'garage' | 'multi'
 
-  // Direct On-Device Mobile Gyroscope Driver (for 1-phone multiplayer racers!)
-  const directGyro = new DirectMobileGyro(inp => {
+  // Direct On-Device Mobile Gyroscope Driver (Steering ONLY — Gas/Brake/Reverse strictly via buttons!)
+  const directGyro = new DirectMobileGyro(steerVal => {
     if (game) {
       game.applyRemoteInput({
-        steer: inp.steer,
-        accel: inp.accel,
-        brake: inp.brake,
-        nitro: game.keyInput.nitro
+        steer: steerVal,
+        accel: 0,
+        brake: 0,
+        nitro: false
       });
     }
   });
@@ -733,7 +733,7 @@ function bootstrap() {
         btn.classList.toggle('border-teal-300', active);
       }
       if (active) {
-        showToast('스마트폰 기울임 직접 운전 ON! (좌우: 조향 · 앞뒤: 가감속)');
+        showToast('폰 기울임 조향 ON! (가속·브레이크·후진은 화면 버튼을 눌러주세요)');
       } else {
         if (game) game.clearRemoteConnection();
         showToast('스마트폰 기울임 직접 운전 OFF');

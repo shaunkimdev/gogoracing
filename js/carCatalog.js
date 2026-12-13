@@ -37,9 +37,10 @@ export const CAR_CATALOG = [
       airbrakeBonusDecel: 2.8,   // Extra aerodynamic braking force at high speed
       reverseAccel: 6.5,
       maxReverseMs: 17.0,
-      lowSpeedYaw: 1.54,         // Razor-sharp steering response
-      highSpeedYaw: 0.90,        // High-downforce fast sweeper authority
-      steeringSharpness: 7.5,
+      lowSpeedYaw: 1.16,         // Crisp yet smooth hairpin turn-in without snapping
+      highSpeedYaw: 0.48,        // Planted, velvety high-speed coastal sweeper control
+      maxLateralAccel: 35.0,     // High-downforce lateral G envelope (prevents high-speed whip)
+      steeringSharpness: 4.3,
       downforceCoeff: 1.45,      // Glued to the tarmac at high speed
       rearWeightBias: 0.52,      // Neutral mid-engine carbon chassis
       cornerExitTraction: 1.06,
@@ -94,9 +95,10 @@ export const CAR_CATALOG = [
       airbrakeBonusDecel: 0.6,
       reverseAccel: 6.4,
       maxReverseMs: 16.5,
-      lowSpeedYaw: 1.46,
-      highSpeedYaw: 0.82,
-      steeringSharpness: 6.1,
+      lowSpeedYaw: 1.12,
+      highSpeedYaw: 0.45,
+      maxLateralAccel: 32.5,
+      steeringSharpness: 3.8,
       downforceCoeff: 1.20,
       rearWeightBias: 0.65,      // Heavy rear weight transfer -> controlled power-slides!
       cornerExitTraction: 1.28,  // Rockets out of corners under throttle!

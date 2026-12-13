@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { createSkyTexture } from './textures.js?v=3.5';
+import { createSkyTexture } from './textures.js?v=3.6';
 import {
   createTrackData,
   buildTrackScenery,
   TRACK_HALF_WIDTH,
   TRACK_SAMPLES,
   MARINA_SHOWROOM_POSE
-} from './track.js?v=3.5';
-import { buildPlayerCockpit } from './cockpit.js?v=3.5';
+} from './track.js?v=3.6';
+import { buildPlayerCockpit } from './cockpit.js?v=3.6';
 import {
   createDetailedCarMesh,
   createPlayerNameplateSprite,
@@ -15,12 +15,12 @@ import {
   createTrafficCars,
   SkidMarkSystem,
   ParticleSystem
-} from './cars.js?v=3.5';
-import { CAR_CATALOG, getCarById } from './carCatalog.js?v=3.5';
-import { SimcadeVehiclePhysics } from './vehiclePhysics.js?v=3.5';
-import { CameraSpringArmController } from './cameraController.js?v=3.5';
-import { CheckpointManager } from './checkpointManager.js?v=3.5';
-import { CoastalPostPipeline, COASTAL_LIGHTING_PRESETS } from './postProcess.js?v=3.5';
+} from './cars.js?v=3.6';
+import { CAR_CATALOG, getCarById } from './carCatalog.js?v=3.6';
+import { SimcadeVehiclePhysics } from './vehiclePhysics.js?v=3.6';
+import { CameraSpringArmController } from './cameraController.js?v=3.6';
+import { CheckpointManager } from './checkpointManager.js?v=3.6';
+import { CoastalPostPipeline, COASTAL_LIGHTING_PRESETS } from './postProcess.js?v=3.6';
 
 export function formatTime(sec) {
   if (!isFinite(sec) || sec < 0) return '00:00.0';

@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { createFlareTextures } from './textures.js?v=3.5';
+import { createFlareTextures } from './textures.js?v=3.6';
 
 // Custom Linear-Space ShaderPass: Radial High-Speed Motion Blur + Showroom/Peripheral DoF Softness + Nitro Fringe
 const CoastalCinemaShader = {

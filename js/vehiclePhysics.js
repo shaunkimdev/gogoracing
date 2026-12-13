@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRACK_HALF_WIDTH, TRACK_SAMPLES, isTrackTWet } from './track.js?v=3.5';
+import { TRACK_HALF_WIDTH, TRACK_SAMPLES, isTrackTWet } from './track.js?v=3.6';
 
 /**
  * Simcade Vehicle Physics Controller supporting two distinct Hero Archetypes:
@@ -62,10 +62,10 @@ export class SimcadeVehiclePhysics {
       s.brakeAxis = Math.max(targetBrake, s.brakeAxis - dt * 3.4);
     }
 
-    // 3) Steering Response (McLaren has higher steeringSharpness = razor-sharp front bite)
+    // 3) Speed-Sensitive Steering Rack Damping (prevents high-speed twitching while accelerating)
     const speedNorm = Math.min(1, Math.abs(s.speed) / p.maxSpeedMs);
-    const sharpness = p.steeringSharpness || 6.0;
-    const steerFollowRate = (useRemote ? sharpness * 0.94 : sharpness * 0.88) * (1 - 0.22 * speedNorm);
+    const sharpness = p.steeringSharpness || 4.0;
+    const steerFollowRate = sharpness * (1 - 0.34 * speedNorm);
     s.steerAngle += (targetSteer - s.steerAngle) * Math.min(1, dt * steerFollowRate);
 
     // 4) DRS / Nitro Boost
@@ -168,16 +168,19 @@ export class SimcadeVehiclePhysics {
       }
       s.speed = Math.max(-(p.maxReverseMs || 16), Math.min(topSpeed, s.speed));
 
-      // Rotational Yaw & Downforce-Assisted Cornering
+      // Speed-Sensitive Rotational Yaw + Physical Lateral-G Envelope (smooth arcs at any speed!)
       const absSpd = Math.abs(s.speed);
-      const lowSpeedRamp = Math.min(1, absSpd / 8.0);
+      const lowSpeedRamp = Math.min(1, absSpd / 7.5);
       const spRatio = Math.min(1, absSpd / p.maxSpeedMs);
-      const downforceYawBonus = 1.0 + downforceG * 0.09;
-      const maxYaw = lowSpeedRamp * (p.lowSpeedYaw * (1 - spRatio * 0.70) + p.highSpeedYaw * (spRatio * 0.70)) * downforceYawBonus;
+      const rawMaxYaw = lowSpeedRamp * (p.lowSpeedYaw * (1 - spRatio * 0.82) + p.highSpeedYaw * (spRatio * 0.82));
+      const maxLatAccel = (p.maxLateralAccel || 33.0) + downforceG * 2.5;
+      const gLimitedYaw = maxLatAccel / Math.max(14.0, absSpd);
+      const maxYaw = Math.min(rawMaxYaw, gLimitedYaw);
+
       const dirSign = s.speed >= 0 ? 1 : -1;
       let targetYawVel = -s.steerAngle * maxYaw * dirSign;
 
-      // Smooth Zero-Oscillation Corner Curvature Feedforward Assist
+      // Harmonious Non-Stacking Corner Curvature Assist (fades out as driver actively steers so it NEVER over-rotates!)
       if (cornerAssist && s.speed > 9) {
         const curTan = track.tangents[preInfo.idx];
         const nextIdx = (preInfo.idx + 8) % TRACK_SAMPLES;
@@ -193,16 +196,17 @@ export class SimcadeVehiclePhysics {
         while (angleErr > Math.PI) angleErr -= Math.PI * 2;
         while (angleErr < -Math.PI) angleErr += Math.PI * 2;
 
-        if (Math.abs(angleErr) < 1.15) {
+        if (Math.abs(angleErr) < 1.10) {
           const segDist = (8 / TRACK_SAMPLES) * track.length;
           const roadYawRate = (curveDiff / Math.max(1, segDist)) * s.speed;
-          const gentleAlign = Math.max(-0.45, Math.min(0.45, angleErr)) * 0.30;
-          targetYawVel += roadYawRate * 0.48 + gentleAlign;
+          const assistFade = Math.max(0.10, 1.0 - Math.abs(s.steerAngle) * 1.25);
+          const gentleAlign = Math.max(-0.35, Math.min(0.35, angleErr)) * 0.24 * assistFade;
+          targetYawVel += roadYawRate * 0.36 * assistFade + gentleAlign;
         }
       }
 
-      // Overdamped yaw inertia (prevents straight-line fishtailing while allowing crisp corner entry)
-      const yawDamp = p.hasActiveAero ? 5.6 : 4.9;
+      // Smooth rotational chassis inertia (eliminates sudden snap-oversteer)
+      const yawDamp = p.hasActiveAero ? 4.6 : 4.2;
       s.yawVel += (targetYawVel - s.yawVel) * Math.min(1, dt * yawDamp);
       s.heading += s.yawVel * dt;
 
